@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Ban, Check, Eye, Flag, Play } from 'lucide-react'
 import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
-import { Select } from '@/components/ui/Field'
+import { Input, Select } from '@/components/ui/Field'
 import { Confirm, Empty, Pagination } from '@/components/ui/misc'
 import { BookingBadge, PaymentBadge } from '@/components/StatusBadges'
 import { IconBtn, PageHead, SearchInput, Table, Td } from '@/components/admin/parts'
@@ -12,6 +12,7 @@ import { useStore } from '@/context/StoreContext'
 import { useToast } from '@/context/ToastContext'
 import { BOOKING_STATUS, DRIVER_STATUS, EXTRAS, PAYMENTS } from '@/data/constants'
 import { cx, fmtDate, money } from '@/lib/format'
+import { settleKm, validKm } from '@/lib/pricing'
 
 export default function AdminBookings() {
   const { t, l, lang } = useI18n()
@@ -22,6 +23,8 @@ export default function AdminBookings() {
   const [page, setPage] = useState(1)
   const [detail, setDetail] = useState(null)
   const [cancel, setCancel] = useState(null)
+  const [returning, setReturning] = useState(null) // đơn đang trả xe, chờ nhập số km đã đi
+  const [actualKm, setActualKm] = useState('')
   useDocTitle(t('Đơn thuê', 'Bookings'))
 
   const sorted = useMemo(() => [...bookings].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.code.localeCompare(a.code)), [bookings])
@@ -42,7 +45,17 @@ export default function AdminBookings() {
   const confirm = (b) => { updateBooking(b.id, { status: 'confirmed' }); toast(`${b.code}: ${t('đã xác nhận', 'confirmed')}`) }
   const start = (b) => { updateBooking(b.id, { status: 'ongoing' }); toast(`${b.code}: ${t('bắt đầu cho thuê', 'rental started')}`) }
   const complete = (b) => {
-    updateBooking(b.id, { status: 'completed', paymentStatus: 'paid' })
+    if (b.kmIncluded) { setDetail(null); setActualKm(''); setReturning(b); return }
+    finish(b)
+  }
+  const settled = returning && validKm(actualKm) ? settleKm(returning, actualKm) : null
+  const finishReturn = () => {
+    if (!settled) return
+    finish(returning, settled)
+    setReturning(null)
+  }
+  const finish = (b, changes = {}) => {
+    updateBooking(b.id, { ...changes, status: 'completed', paymentStatus: 'paid' })
     if (b.driverId) { const d = drivers.find((x) => x.id === b.driverId); d && saveDriver({ id: d.id, status: 'available' }) }
     toast(`${b.code}: ${t('đã hoàn thành', 'completed')}`)
   }
@@ -122,6 +135,9 @@ export default function AdminBookings() {
                 [t('Xe', 'Car'), car2 ? `${car2.brand} ${car2.model} (${car2.plate})` : '—'],
                 [t('Thời gian', 'Period'), `${fmtDate(cur2.from, lang)} → ${fmtDate(cur2.to, lang)} (${cur2.days} ${t('ngày', 'days')})`],
                 [t('Nhận xe tại', 'Pickup'), cur2.pickup],
+                ...(cur2.kmIncluded ? [[t('Km gồm trong giá', 'Included km'), `${cur2.kmIncluded} km · ${t('vượt', 'extra')} ${money(cur2.pricePerKm)}/km`]] : []),
+                ...(cur2.actualKm != null ? [[t('Km thực tế', 'Actual km'), `${cur2.actualKm} km`]] : []),
+                ...(cur2.kmFee ? [[`${t('Phụ trội', 'Extra distance')} ${cur2.extraKm} km`, money(cur2.kmFee)]] : []),
                 [t('Dịch vụ thêm', 'Extras'), cur2.extras.length ? cur2.extras.map((id) => l(EXTRAS.find((e) => e.id === id))).join(', ') : '—'],
                 [t('Thanh toán', 'Payment'), l(PAYMENTS.find((p) => p.id === cur2.payment))],
                 ...(cur2.note ? [[t('Ghi chú', 'Note'), cur2.note]] : []),
@@ -137,6 +153,19 @@ export default function AdminBookings() {
                 </Select>
               </div>
             )}
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={!!returning} onClose={() => setReturning(null)} size="sm" title={returning ? `${t('Trả xe', 'Return')} ${returning.code}` : ''}
+        footer={<><Button variant="secondary" size="sm" onClick={() => setReturning(null)}>{t('Đóng', 'Close')}</Button><Button size="sm" onClick={finishReturn} disabled={!settled}>{t('Hoàn thành', 'Complete')}</Button></>}>
+        {returning && (
+          <div className="space-y-3 text-sm">
+            <Input type="number" min="0" inputMode="numeric" label={t('Số km đã đi (cả chuyến)', 'Distance driven (whole trip)')} value={actualKm} onChange={(e) => setActualKm(e.target.value)} error={actualKm !== '' && !settled ? t('Nhập số nguyên từ 0 đến 100.000', 'Enter a whole number from 0 to 100,000') : undefined} />
+            <div className="flex justify-between"><span className="text-muted">{t('Gồm trong giá', 'Included')}</span><b>{returning.kmIncluded} km</b></div>
+            <div className="flex justify-between"><span className="text-muted">{t('Phụ trội', 'Extra')} {settled ? `${settled.extraKm} km × ${money(returning.pricePerKm)}` : ''}</span><b>{settled ? money(settled.kmFee) : '—'}</b></div>
+            <div className="flex justify-between border-t border-line pt-3"><span className="text-muted">{t('Tổng đơn', 'Total')}</span><b className="text-primary">{settled ? money(settled.total) : '—'}</b></div>
+            {settled?.kmFee > 0 && returning.paymentStatus === 'paid' && <p className="rounded-xl bg-amber-500/15 p-3 font-medium">{t('Khách đã trả trước, cần thu thêm', 'Prepaid; collect extra')} {money(settled.kmFee)}</p>}
           </div>
         )}
       </Modal>

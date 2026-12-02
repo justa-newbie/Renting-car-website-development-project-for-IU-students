@@ -148,9 +148,9 @@ export default function CarDetail() {
                 <>
                   <li className="flex gap-3 rounded-2xl border border-line bg-surface p-4 text-sm"><IdCard className="size-5 shrink-0 text-primary" /><span>{t('Tự lái: cần CCCD và bằng lái hạng', 'Self-drive: ID and licence class')} <b>{licenseFor(car.seats)}</b>.</span></li>
                   <li className="flex gap-3 rounded-2xl border border-line bg-surface p-4 text-sm"><Wallet className="size-5 shrink-0 text-primary" /><span>{t('Đặt cọc', 'Deposit')} <b>{money(car.deposit)}</b> ({t('hoàn trong 24 giờ', 'refunded in 24h')}).</span></li>
-                  <li className="flex gap-3 rounded-2xl border border-line bg-surface p-4 text-sm"><Info className="size-5 shrink-0 text-primary" /><span>{t('Giới hạn', 'Limit')} <b>{car.kmLimit} km/{t('ngày', 'day')}</b>, {t('vượt tính 3.000đ/km', 'extra 3,000đ/km')}.</span></li>
                 </>
               )}
+              {car.kmLimit > 0 && <li className="flex gap-3 rounded-2xl border border-line bg-surface p-4 text-sm"><Info className="size-5 shrink-0 text-primary" /><span>{t('Giá thuê đã gồm', 'Price includes')} <b>{car.kmLimit} km/{t('ngày', 'day')}</b>, {t('đi vượt tính', 'extra distance')} <b>{money(car.pricePerKm)}/km</b>.</span></li>}
               <li className="flex gap-3 rounded-2xl border border-line bg-surface p-4 text-sm"><ShieldCheck className="size-5 shrink-0 text-primary" /><span>{t('Hủy miễn phí trước 24 giờ nhận xe.', 'Free cancellation up to 24h before pickup.')}</span></li>
             </ul>
           </section>
@@ -226,6 +226,7 @@ export default function CarDetail() {
               <Row label={`${money(car.pricePerDay)} × ${q.days} ${t('ngày', 'days')}`} value={money(q.base)} />
               {q.driverFee > 0 && <Row label={`${t('Tài xế', 'Driver')} ${money(car.driverFee)} × ${q.days}`} value={money(q.driverFee)} />}
               <Row label={t('Tổng tạm tính', 'Estimated total')} value={money(q.total)} bold />
+              {q.kmIncluded > 0 && <p className="text-xs text-muted">{t(`Gồm ${q.kmIncluded} km cả chuyến, vượt tính ${money(q.pricePerKm)}/km khi trả xe.`, `Includes ${q.kmIncluded} km; extra ${money(q.pricePerKm)}/km charged at return.`)}</p>}
               {!driver && <Row label={t('Tiền cọc (hoàn lại)', 'Deposit (refundable)')} value={money(q.deposit)} muted />}
             </div>
 

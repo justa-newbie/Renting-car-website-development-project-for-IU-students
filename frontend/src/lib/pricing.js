@@ -27,5 +27,19 @@ export function computeQuote({ car, from, to, withDriver = false, extras = [], c
   }
   const total = subtotal - discount
   const isDriver = car.driverOnly || withDriver
-  return { days, base, driverFee, extrasFee, subtotal, discount, total, deposit: isDriver ? 0 : car.deposit }
+  return {
+    days, base, driverFee, extrasFee, subtotal, discount, total, deposit: isDriver ? 0 : car.deposit,
+    // Giá ngày đã gồm số km này; lưu lại đơn giá lúc đặt để tính phụ trội khi trả xe (kmLimit = 0: không giới hạn)
+    kmIncluded: (car.kmLimit || 0) * days, pricePerKm: car.pricePerKm || 0,
+  }
+}
+
+export const MAX_KM = 100000
+export const validKm = (km) => String(km).trim() !== '' && Number.isInteger(Number(km)) && Number(km) >= 0 && Number(km) <= MAX_KM
+
+// Chốt đơn khi trả xe: chỉ thu thêm phần km vượt, không áp mã giảm giá lên phụ trội
+export function settleKm(booking, actualKm) {
+  const extraKm = booking.kmIncluded ? Math.max(0, Number(actualKm) - booking.kmIncluded) : 0
+  const kmFee = extraKm * booking.pricePerKm
+  return { actualKm: Number(actualKm), extraKm, kmFee, total: booking.total - (booking.kmFee || 0) + kmFee }
 }

@@ -42,7 +42,7 @@ src/
 
 ## Nối với Backend Spring Boot
 
-Hiện tại dữ liệu là **mock**, lưu trong `localStorage` (khóa `rc_db_v2`), nằm ở `src/context/StoreContext.jsx` và `src/data/seed.js`. Các trang chỉ gọi `useStore()` / `useAuth()` nên khi BE sẵn sàng bạn chỉ cần thay thân các hàm trong hai file context này bằng lời gọi `fetch`/`axios` tới `/api/...`.
+Hiện tại dữ liệu là **mock**, lưu trong `localStorage` (khóa `rc_db_v4`), nằm ở `src/context/StoreContext.jsx` và `src/data/seed.js`. Các trang chỉ gọi `useStore()` / `useAuth()` nên khi BE sẵn sàng bạn chỉ cần thay thân các hàm trong hai file context này bằng lời gọi `fetch`/`axios` tới `/api/...`.
 
 `vite.config.js` đã cấu hình proxy `/api` tới `http://localhost:8080`, nên khi dev không bị lỗi CORS.
 

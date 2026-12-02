@@ -29,6 +29,8 @@ export default function Compare() {
   }
   const rows = [
     [t('Giá / ngày', 'Price / day'), (c) => money(c.pricePerDay), (c) => c.pricePerDay === best((x) => x.pricePerDay)],
+    [t('Km gồm / ngày', 'Included km / day'), (c) => (c.kmLimit ? `${c.kmLimit} km` : t('Không giới hạn', 'Unlimited'))],
+    [t('Giá km vượt', 'Extra km price'), (c) => (c.kmLimit ? `${money(c.pricePerKm)}/km` : '—')],
     [t('Số chỗ', 'Seats'), (c) => c.seats],
     [t('Hộp số', 'Transmission'), (c) => l(TRANSMISSIONS[c.transmission])],
     [t('Nhiên liệu', 'Fuel'), (c) => l(FUELS[c.fuel])],

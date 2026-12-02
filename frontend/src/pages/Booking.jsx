@@ -236,6 +236,7 @@ export default function Booking() {
               {quote.extrasFee > 0 && <Line label={t('Dịch vụ thêm', 'Extras')} value={money(quote.extrasFee)} />}
               {quote.discount > 0 && <Line label={t('Giảm giá', 'Discount')} value={'-' + money(quote.discount)} green />}
               <div className="flex items-center justify-between border-t border-line pt-3 text-lg font-extrabold"><span>{t('Tổng cộng', 'Total')}</span><span className="text-primary">{money(quote.total)}</span></div>
+              {quote.kmIncluded > 0 && <p className="text-xs text-muted">{t(`Gồm ${quote.kmIncluded} km cả chuyến, vượt tính ${money(quote.pricePerKm)}/km khi trả xe.`, `Includes ${quote.kmIncluded} km; extra ${money(quote.pricePerKm)}/km charged at return.`)}</p>}
               {quote.deposit > 0 && <Line label={t('Tiền cọc nhận xe (hoàn lại)', 'Deposit at pickup (refundable)')} value={money(quote.deposit)} muted />}
             </div>
 

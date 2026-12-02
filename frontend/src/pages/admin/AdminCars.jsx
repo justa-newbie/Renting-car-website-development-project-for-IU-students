@@ -20,7 +20,7 @@ const typeFor = (s) => (s <= 5 ? 'sedan' : s <= 9 ? 'mpv' : s <= 17 ? 'van' : s 
 
 const blank = () => ({
   brand: 'Toyota', model: '', year: new Date().getFullYear(), seats: 4, type: 'sedan', color: 'white', fuel: 'gasoline', transmission: 'auto',
-  pricePerDay: 700000, driverFee: 400000, driverOnly: false, deposit: 3000000, kmLimit: 300, city: CITIES[0], plate: '', status: 'active', features: [], isNew: false,
+  pricePerDay: 700000, driverFee: 400000, driverOnly: false, deposit: 3000000, kmLimit: 300, pricePerKm: 4000, city: CITIES[0], plate: '', status: 'active', features: [], isNew: false,
 })
 
 export default function AdminCars() {
@@ -48,7 +48,7 @@ export default function AdminCars() {
   const rows = list.slice((cur - 1) * PAGE, cur * PAGE)
 
   const set = (patch) => setEdit((s) => ({ ...s, ...patch }))
-  const setSeats = (seats) => set({ seats, type: typeFor(seats), driverOnly: seats >= 16, driverFee: seats >= 16 ? 0 : edit.driverFee || 400000, deposit: seats >= 16 ? 0 : edit.deposit || 3000000, kmLimit: seats >= 16 ? 0 : edit.kmLimit || 300 })
+  const setSeats = (seats) => set({ seats, type: typeFor(seats), driverOnly: seats >= 16, driverFee: seats >= 16 ? 0 : edit.driverFee || 400000, deposit: seats >= 16 ? 0 : edit.deposit || 3000000, kmLimit: seats >= 16 ? 200 : 300 })
 
   const submit = (e) => {
     e.preventDefault()
@@ -56,10 +56,12 @@ export default function AdminCars() {
     if (!edit.model.trim()) x.model = t('Nhập tên mẫu xe', 'Enter the model')
     if (!(edit.year >= 2000 && edit.year <= new Date().getFullYear() + 1)) x.year = t('Năm không hợp lệ', 'Invalid year')
     if (!(edit.pricePerDay >= 100000)) x.price = t('Giá tối thiểu 100.000đ', 'Minimum 100,000đ')
+    if (!(edit.kmLimit >= 0)) x.kmLimit = t('Nhập số từ 0 trở lên', 'Enter 0 or more')
+    if (+edit.kmLimit > 0 && !(edit.pricePerKm >= 1000)) x.priceKm = t('Giá tối thiểu 1.000đ/km', 'Minimum 1,000đ/km')
     if (!edit.plate.trim()) x.plate = t('Nhập biển số', 'Enter the plate')
     setErrors(x)
     if (Object.keys(x).length) return
-    saveCar({ ...edit, year: +edit.year, pricePerDay: +edit.pricePerDay, driverFee: +edit.driverFee, deposit: +edit.deposit, kmLimit: +edit.kmLimit, createdAt: edit.createdAt || todayISO() })
+    saveCar({ ...edit, year: +edit.year, pricePerDay: +edit.pricePerDay, driverFee: +edit.driverFee, deposit: +edit.deposit, kmLimit: +edit.kmLimit, pricePerKm: +edit.pricePerKm, createdAt: edit.createdAt || todayISO() })
     toast(edit.id ? t('Đã cập nhật xe', 'Car updated') : t('Đã thêm xe mới', 'Car added'))
     setEdit(null)
   }
@@ -132,7 +134,8 @@ export default function AdminCars() {
               <Input label={t('Biển số', 'Plate')} value={edit.plate} onChange={(e) => set({ plate: e.target.value })} error={errors.plate} placeholder="30A-123.45" />
               {!edit.driverOnly && <Input label={t('Phí tài xế / ngày (đ)', 'Driver fee / day')} type="number" step="10000" value={edit.driverFee} onChange={(e) => set({ driverFee: e.target.value })} />}
               {!edit.driverOnly && <Input label={t('Tiền cọc (đ)', 'Deposit')} type="number" step="100000" value={edit.deposit} onChange={(e) => set({ deposit: e.target.value })} />}
-              {!edit.driverOnly && <Input label={t('Giới hạn km / ngày', 'Km limit / day')} type="number" value={edit.kmLimit} onChange={(e) => set({ kmLimit: e.target.value })} />}
+              <Input label={t('Km gồm trong giá / ngày (0 = không giới hạn)', 'Included km / day (0 = unlimited)')} type="number" min="0" value={edit.kmLimit} onChange={(e) => set({ kmLimit: e.target.value })} error={errors.kmLimit} />
+              <Input label={t('Giá mỗi km vượt (đ)', 'Price per extra km (VND)')} type="number" step="500" value={edit.pricePerKm} onChange={(e) => set({ pricePerKm: e.target.value })} error={errors.priceKm} />
               <Input wrapClass="sm:col-span-2" label={t('Ảnh xe (đường dẫn hoặc URL, để trống dùng hình vẽ)', 'Photo (path or URL, empty uses illustration)')} value={edit.image || ''} onChange={(e) => set({ image: e.target.value })} placeholder="/cars/c1.jpg" />
               <Select label={t('Trạng thái', 'Status')} value={edit.status} onChange={(e) => set({ status: e.target.value })}>{Object.entries(CAR_STATUS).map(([k, v]) => <option key={k} value={k}>{l(v)}</option>)}</Select>
             </div>

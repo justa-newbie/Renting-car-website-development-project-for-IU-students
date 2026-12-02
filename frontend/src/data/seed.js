@@ -42,6 +42,9 @@ const CAR_ROWS = [
   ['Hyundai', 'Universe Noble', 2024, 45, 'bus', 'silver', 'diesel', 'auto', 7000000, 'TP. Hồ Chí Minh', ['ac_rear', 'mic', 'luggage', 'tv', 'recline', 'wifi', 'camera']],
 ]
 
+// Giá mỗi km vượt theo số chỗ (số liệu đề xuất cho đồ án)
+const KM_PRICE = { 4: 4000, 5: 4000, 7: 5000, 16: 8000, 29: 12000, 45: 18000 }
+
 const PLATE_PREFIX = { 'Hà Nội': ['30A', '29A', '30F'], 'TP. Hồ Chí Minh': ['51A', '51K', '59A'], 'Đà Nẵng': ['43A', '43B'], 'Nha Trang': ['79A', '79C'] }
 
 const VN_NAMES = [
@@ -74,7 +77,8 @@ export function buildSeed() {
       driverOnly: seats >= 16,
       driverFee: seats <= 7 ? 400000 : 0,
       deposit: seats <= 7 ? (pricePerDay >= 1000000 ? 5000000 : 3000000) : 0,
-      kmLimit: seats <= 7 ? 300 : 0,
+      kmLimit: seats <= 7 ? 300 : 200,
+      pricePerKm: KM_PRICE[seats],
       image: `/cars/c${i + 1}.jpg`,
       status: i === 7 ? 'maintenance' : 'active',
       isNew: year >= 2024 || i % 7 === 0,

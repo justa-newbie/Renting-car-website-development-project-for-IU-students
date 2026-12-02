@@ -7,7 +7,7 @@ import { addDays, todayISO } from '@/lib/format'
  * Khi nối BE thật: thay các hàm bên dưới bằng lời gọi axios/fetch tới /api/...
  * (các trang chỉ dùng useStore() nên không phải sửa giao diện).
  */
-const KEY = 'rc_db_v2'
+const KEY = 'rc_db_v4'
 const Ctx = createContext(null)
 export const useStore = () => useContext(Ctx)
 
