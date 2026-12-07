@@ -23,7 +23,7 @@ export default function CarDetail() {
   const { t, l, lang } = useI18n()
   const toast = useToast()
   const { user } = useAuth()
-  const { publicCars: cars, getCar, carState, busyRanges, loadBusyDates, ratingOf, reviews, addReview, favorites, toggleFav, compare, toggleCompare, isListed } = useStore()
+  const { publicCars: cars, getCar, carState, busyRanges, loadBusyDates, ratingOf, reviews, addReview, favorites, toggleFav, compare, toggleCompare, isListed, carsLoading } = useStore()
   const found = getCar(id)
   const mine = !!found?.ownerId && found.ownerId === user?.id
   const car = found && (isListed(found) || mine || user?.role === 'admin') ? found : null
@@ -39,6 +39,7 @@ export default function CarDetail() {
   const [comment, setComment] = useState('')
   useDocTitle(car ? `${car.brand} ${car.model}` : '')
 
+  if (!car && carsLoading) return null
   if (!car) {
     return (
       <div className="container-x py-20">

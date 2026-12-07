@@ -25,7 +25,7 @@ export default function Booking() {
   const { t, l, lang } = useI18n()
   const toast = useToast()
   const { user } = useAuth()
-  const { getCar, carState, coupons, createBooking, loadBusyDates, isListed } = useStore()
+  const { getCar, carState, coupons, createBooking, loadBusyDates, isListed, carsLoading } = useStore()
   const found = getCar(id)
   const car = found && isListed(found) && found.ownerId !== user?.id ? found : null
   useDocTitle(t('Đặt xe', 'Book a car'))
@@ -37,7 +37,8 @@ export default function Booking() {
   const [from, setFrom] = useState(sp.get('from') || todayISO())
   const [to, setTo] = useState(sp.get('to') || addDays(todayISO(), 2))
   const [withDriver, setWithDriver] = useState(sp.get('driver') === '1')
-  const [pickup, setPickup] = useState(car?.city || CITIES[0])
+  const [city, setPickup] = useState('') // trống = người dùng chưa chọn, lấy theo thành phố của xe
+  const pickup = city || car?.city || CITIES[0]
   const [address, setAddress] = useState('')
   const [extras, setExtras] = useState([])
   const [form, setForm] = useState({ name: user?.name || '', phone: user?.phone || '', email: user?.email || '', license: user?.license || '', note: '' })
@@ -60,6 +61,7 @@ export default function Booking() {
     }
   }, [quote?.subtotal]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (!car && carsLoading) return null
   if (!car) return <div className="container-x py-20"><Empty title={t('Không tìm thấy xe', 'Car not found')} action={<Button as={Link} to="/cars">{t('Về danh sách xe', 'Back to cars')}</Button>} /></div>
 
   const state = carState(car, from, to).state
@@ -144,7 +146,7 @@ export default function Booking() {
               <Input type="date" label={t('Ngày trả xe', 'Return date')} min={addDays(from, 1)} value={to} onChange={(e) => setTo(e.target.value)} error={errors.date} />
               <label className="block">
                 <span className="mb-1.5 block text-[13px] font-semibold">{t('Thành phố nhận xe', 'Pickup city')}</span>
-                <select value={pickup} onChange={(e) => setPickup(e.target.value)} className={inputCls}>{CITIES.map((c) => <option key={c}>{c}</option>)}</select>
+                <select value={pickup} onChange={(e) => setPickup(e.target.value)} className={inputCls}>{[...new Set([...CITIES, car.city])].filter(Boolean).map((c) => <option key={c}>{c}</option>)}</select>
               </label>
               <Input label={t('Địa chỉ giao/nhận (tùy chọn)', 'Delivery address (optional)')} placeholder={t('VD: 12 Nguyễn Huệ, Quận 1', 'e.g. 12 Nguyen Hue, District 1')} value={address} onChange={(e) => setAddress(e.target.value)} />
             </div>

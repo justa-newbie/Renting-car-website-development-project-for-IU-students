@@ -136,7 +136,7 @@ export function MyBookings() {
     const late = b.from <= addDays(todayISO(), 1)
     try {
       await updateBooking(b.id, { status: 'cancelled', paymentStatus: b.paymentStatus === 'paid' ? 'refunded' : b.paymentStatus })
-      toast(late ? t('Đã hủy đơn. Phí hủy 20% sẽ được trừ khi hoàn tiền.', 'Cancelled. A 20% fee applies to the refund.') : t('Đã hủy đơn miễn phí', 'Cancelled free of charge'), 'info')
+      toast(late ? t('Đã hủy đơn. Hủy trong vòng 24 giờ: nhân viên sẽ liên hệ về phí hủy 20%.', 'Cancelled. Within 24h of pickup: our staff will contact you about the 20% fee.') : t('Đã hủy đơn miễn phí', 'Cancelled free of charge'), 'info')
     } catch (error) {
       toast(error.message || t('Không thể hủy đơn', 'Could not cancel booking'), 'error')
     }

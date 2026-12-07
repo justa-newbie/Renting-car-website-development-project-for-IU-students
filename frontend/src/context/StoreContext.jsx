@@ -41,6 +41,7 @@ export function StoreProvider({ children }) {
   const { user, isAdmin, isOwner } = useAuth()
 
   const [cars, setCars] = useState([])
+  const [carsLoading, setCarsLoading] = useState(true)
   const [bookings, setBookings] = useState([])
   const [coupons, setCoupons] = useState([])
   const [users, setUsers] = useState([])
@@ -64,6 +65,7 @@ export function StoreProvider({ children }) {
       .list()
       .then(setCars)
       .catch(() => setCars([]))
+      .finally(() => setCarsLoading(false))
   }, [])
 
   // Tải dữ liệu theo phiên đăng nhập (người thuê / chủ xe / admin)
@@ -287,6 +289,7 @@ export function StoreProvider({ children }) {
   const value = useMemo(
     () => ({
       cars,
+      carsLoading,
       publicCars,
       isListed,
       ownerApiError,
@@ -320,6 +323,7 @@ export function StoreProvider({ children }) {
     }),
     [
       cars,
+      carsLoading,
       publicCars,
       isListed,
       ownerApiError,
