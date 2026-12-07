@@ -39,19 +39,29 @@ export default function AdminBookings() {
   const rows = list.slice((cur - 1) * PAGE, cur * PAGE)
   const count = (k) => (k === 'all' ? bookings.length : bookings.filter((b) => b.status === k).length)
 
-  const confirm = (b) => { updateBooking(b.id, { status: 'confirmed' }); toast(`${b.code}: ${t('đã xác nhận', 'confirmed')}`) }
-  const start = (b) => { updateBooking(b.id, { status: 'ongoing' }); toast(`${b.code}: ${t('bắt đầu cho thuê', 'rental started')}`) }
-  const complete = (b) => {
-    updateBooking(b.id, { status: 'completed', paymentStatus: 'paid' })
-    if (b.driverId) { const d = drivers.find((x) => x.id === b.driverId); d && saveDriver({ id: d.id, status: 'available' }) }
-    toast(`${b.code}: ${t('đã hoàn thành', 'completed')}`)
+  const confirm = async (b) => {
+    try { await updateBooking(b.id, { status: 'confirmed' }); toast(`${b.code}: ${t('đã xác nhận', 'confirmed')}`) }
+    catch (error) { toast(error.message || t('Thao tác thất bại', 'Action failed'), 'error') }
   }
-  const doCancel = (b) => {
-    updateBooking(b.id, { status: 'cancelled', paymentStatus: b.paymentStatus === 'paid' ? 'refunded' : b.paymentStatus })
-    toast(`${b.code}: ${t('đã hủy', 'cancelled')}`, 'info')
+  const start = async (b) => {
+    try { await updateBooking(b.id, { status: 'ongoing' }); toast(`${b.code}: ${t('bắt đầu cho thuê', 'rental started')}`) }
+    catch (error) { toast(error.message || t('Thao tác thất bại', 'Action failed'), 'error') }
   }
-  const assign = (b, driverId) => {
-    updateBooking(b.id, { driverId: driverId || null })
+  const complete = async (b) => {
+    try {
+      await updateBooking(b.id, { status: 'completed', paymentStatus: 'paid' })
+      if (b.driverId) { const d = drivers.find((x) => x.id === b.driverId); d && saveDriver({ id: d.id, status: 'available' }) }
+      toast(`${b.code}: ${t('đã hoàn thành', 'completed')}`)
+    } catch (error) { toast(error.message || t('Thao tác thất bại', 'Action failed'), 'error') }
+  }
+  const doCancel = async (b) => {
+    try {
+      await updateBooking(b.id, { status: 'cancelled', paymentStatus: b.paymentStatus === 'paid' ? 'refunded' : b.paymentStatus })
+      toast(`${b.code}: ${t('đã hủy', 'cancelled')}`, 'info')
+    } catch (error) { toast(error.message || t('Thao tác thất bại', 'Action failed'), 'error') }
+  }
+  const assign = async (b, driverId) => {
+    await updateBooking(b.id, { driverId: driverId || null })
     setDetail((d) => (d ? { ...d, driverId: driverId || null } : d))
     toast(t('Đã phân công tài xế', 'Driver assigned'))
   }

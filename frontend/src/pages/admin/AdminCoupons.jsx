@@ -23,7 +23,7 @@ export default function AdminCoupons() {
   const [del, setDel] = useState(null)
   useDocTitle(t('Mã giảm giá', 'Coupons'))
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
     const x = {}
     const code = edit.code.trim().toUpperCase()
@@ -34,9 +34,13 @@ export default function AdminCoupons() {
     if (!edit.expiresAt) x.expiresAt = t('Chọn ngày hết hạn', 'Pick an expiry date')
     setErr(x)
     if (Object.keys(x).length) return
-    saveCoupon({ ...edit, code, value: +edit.value, maxDiscount: +edit.maxDiscount, minTotal: +edit.minTotal, usageLimit: +edit.usageLimit })
-    toast(edit.id ? t('Đã cập nhật mã', 'Coupon updated') : t('Đã tạo mã mới', 'Coupon created'))
-    setEdit(null)
+    try {
+      await saveCoupon({ ...edit, code, value: +edit.value, maxDiscount: +edit.maxDiscount, minTotal: +edit.minTotal, usageLimit: +edit.usageLimit })
+      toast(edit.id ? t('Đã cập nhật mã', 'Coupon updated') : t('Đã tạo mã mới', 'Coupon created'))
+      setEdit(null)
+    } catch (error) {
+      toast(error.message || t('Lưu mã thất bại', 'Failed to save coupon'), 'error')
+    }
   }
 
   const expired = (c) => c.expiresAt < todayISO()
@@ -75,7 +79,14 @@ export default function AdminCoupons() {
           </form>
         )}
       </Modal>
-      <Confirm open={!!del} onClose={() => setDel(null)} onConfirm={() => { deleteCoupon(del.id); toast(t('Đã xóa mã', 'Coupon deleted'), 'info') }} title={t('Xóa mã giảm giá?', 'Delete coupon?')} text={del ? `${del.code}` : ''} confirmLabel={t('Xóa', 'Delete')} cancelLabel={t('Hủy', 'Cancel')} />
+      <Confirm open={!!del} onClose={() => setDel(null)} onConfirm={async () => {
+        try {
+          await deleteCoupon(del.id)
+          toast(t('Đã xóa mã', 'Coupon deleted'), 'info')
+        } catch (error) {
+          toast(error.message || t('Không thể xóa mã', 'Cannot delete coupon'), 'error')
+        }
+      }} title={t('Xóa mã giảm giá?', 'Delete coupon?')} text={del ? `${del.code}` : ''} confirmLabel={t('Xóa', 'Delete')} cancelLabel={t('Hủy', 'Cancel')} />
     </div>
   )
 }

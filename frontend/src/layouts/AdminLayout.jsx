@@ -47,7 +47,7 @@ export default function AdminLayout() {
         <Link to="/" className={cx('flex items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-semibold text-muted hover:bg-surface2 hover:text-fg', mini && 'justify-center px-0')} title={t('Xem website', 'View site')}>
           <ExternalLink className="size-5 shrink-0" />{!mini && t('Xem website', 'View site')}
         </Link>
-        <button onClick={() => { logout(); nav('/') }} className={cx('flex w-full cursor-pointer items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-semibold text-red-500 hover:bg-surface2', mini && 'justify-center px-0')} title={t('Đăng xuất', 'Log out')}>
+        <button onClick={() => { logout(); nav('/login') }} className={cx('flex w-full cursor-pointer items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-semibold text-red-500 hover:bg-surface2', mini && 'justify-center px-0')} title={t('Đăng xuất', 'Log out')}>
           <LogOut className="size-5 shrink-0" />{!mini && t('Đăng xuất', 'Log out')}
         </button>
       </div>

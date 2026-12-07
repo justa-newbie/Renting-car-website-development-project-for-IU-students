@@ -24,10 +24,14 @@ export default function AdminCustomers() {
     return { n: mine.length, spent: mine.filter((b) => ['completed', 'ongoing', 'confirmed'].includes(b.status)).reduce((s, b) => s + b.total, 0), list: mine }
   }
   const list = users.filter((u) => u.role === 'user' && (!q || `${u.name} ${u.email} ${u.phone}`.toLowerCase().includes(q.toLowerCase())))
-  const toggle = (u) => {
-    saveUser({ id: u.id, blocked: !u.blocked })
-    toast(u.blocked ? t('Đã mở khóa tài khoản', 'Account unblocked') : t('Đã khóa tài khoản', 'Account blocked'), 'info')
-    setView((v) => (v && v.id === u.id ? { ...v, blocked: !u.blocked } : v))
+  const toggle = async (u) => {
+    try {
+      await saveUser({ id: u.id, blocked: !u.blocked })
+      toast(u.blocked ? t('Đã mở khóa tài khoản', 'Account unblocked') : t('Đã khóa tài khoản', 'Account blocked'), 'info')
+      setView((v) => (v && v.id === u.id ? { ...v, blocked: !u.blocked } : v))
+    } catch (error) {
+      toast(error.message || t('Cập nhật thất bại', 'Update failed'), 'error')
+    }
   }
   const v = view && users.find((u) => u.id === view.id)
   const vs = v && stats(v.id)

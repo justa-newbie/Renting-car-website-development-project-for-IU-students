@@ -14,13 +14,13 @@ createRoot(document.getElementById('root')).render(
     <ThemeProvider>
       <I18nProvider>
         <ToastProvider>
-          <StoreProvider>
-            <AuthProvider>
+          <AuthProvider>
+            <StoreProvider>
               <BrowserRouter>
                 <App />
               </BrowserRouter>
-            </AuthProvider>
-          </StoreProvider>
+            </StoreProvider>
+          </AuthProvider>
         </ToastProvider>
       </I18nProvider>
     </ThemeProvider>

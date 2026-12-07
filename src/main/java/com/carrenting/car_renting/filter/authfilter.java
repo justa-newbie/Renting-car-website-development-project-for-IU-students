@@ -26,12 +26,23 @@ public class authfilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         String method = request.getMethod();
 
-        if (path.equals("/api/auth/login") || path.equals("/api/auth/logout")) {
+        if (path.equals("/api/auth/login") || path.equals("/api/auth/logout") || path.equals("/api/auth/register")) {
             return true;
         }
         // Allow public renter registration
         if (path.equals("/api/renters") && "POST".equalsIgnoreCase(method)) {
             return true;
+        }
+        // Allow public read for cars and active discounts/coupons
+        if ("GET".equalsIgnoreCase(method)) {
+            if (path.equals("/api/cars") || path.startsWith("/api/cars/")) {
+                return true;
+            }
+            if ((path.equals("/api/discounts") || path.startsWith("/api/discounts/")
+                    || path.equals("/api/coupons") || path.startsWith("/api/coupons/"))
+                    && !path.equals("/api/discounts/all") && !path.equals("/api/coupons/all")) {
+                return true;
+            }
         }
         return !path.startsWith("/api/");
     }
