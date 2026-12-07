@@ -35,11 +35,11 @@ public class bookingcontroller {
     }
 
     @GetMapping
-    public List<BookingResponse> getAllBookings(@RequestParam(required = false) String status) {
+    public List<bookingresponse> getAllBookings(@RequestParam(required = false) String status) {
         List<booking> bookings = (status != null && !status.isBlank())
                 ? bookingService.getBookingsByStatus(status.trim().toUpperCase(), Pageable.unpaged()).getContent()
                 : bookingService.getAllBookings(Pageable.unpaged()).getContent();
-        return bookings.stream().map(BookingResponse::from).toList();
+        return bookings.stream().map(bookingresponse::from).toList();
     }
 
     @GetMapping("/me")
@@ -48,10 +48,10 @@ public class bookingcontroller {
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Unauthorized"));
         }
-        List<BookingResponse> list = bookingService.getBookingsByRenter(userId, Pageable.unpaged())
+        List<bookingresponse> list = bookingService.getBookingsByRenter(userId, Pageable.unpaged())
                 .getContent()
                 .stream()
-                .map(BookingResponse::from)
+                .map(bookingresponse::from)
                 .toList();
         return ResponseEntity.ok(list);
     }
@@ -68,11 +68,11 @@ public class bookingcontroller {
         if (!admin && (userId == null || !booking.getRenter().getUserId().equals(userId))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Forbidden"));
         }
-        return ResponseEntity.ok(BookingResponse.from(booking));
+        return ResponseEntity.ok(bookingresponse.from(booking));
     }
 
     @PostMapping
-    public ResponseEntity<?> createBooking(@RequestBody BookingRequest req, HttpServletRequest request) {
+    public ResponseEntity<?> createBooking(@RequestBody bookingrequest req, HttpServletRequest request) {
         Integer userId = sessionUserId(request);
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Unauthorized"));
@@ -100,7 +100,7 @@ public class bookingcontroller {
             created = bookingDao.save(created);
         }
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(BookingResponse.from(created));
+        return ResponseEntity.status(HttpStatus.CREATED).body(bookingresponse.from(created));
     }
 
     @PatchMapping("/{id}/status")
@@ -129,7 +129,7 @@ public class bookingcontroller {
 
         auditLogger.logCurrentAdmin("UPDATE_BOOKING_STATUS", "BOOKING", String.valueOf(id),
                 "Set status=" + normalized);
-        return ResponseEntity.ok(BookingResponse.from(updated));
+        return ResponseEntity.ok(bookingresponse.from(updated));
     }
 
     @RequestMapping(value = "/{id}/cancel", method = {RequestMethod.POST, RequestMethod.PATCH})
@@ -143,7 +143,7 @@ public class bookingcontroller {
         }
 
         booking cancelled = bookingService.cancelBooking(id);
-        return ResponseEntity.ok(BookingResponse.from(cancelled));
+        return ResponseEntity.ok(bookingresponse.from(cancelled));
     }
 
     @DeleteMapping("/{id}")
@@ -163,7 +163,7 @@ public class bookingcontroller {
         return session != null && "ADMIN".equals(session.getAttribute(authfilter.SESSION_USER_ROLE));
     }
 
-    public static class BookingRequest {
+    public static class bookingrequest {
         public Integer carId;
         public LocalDate from;
         public LocalDate to;
@@ -180,7 +180,7 @@ public class bookingcontroller {
         public String note;
     }
 
-    public static class BookingResponse {
+    public static class bookingresponse {
         public Integer id;
         public String code;
         public Integer carId;
@@ -200,10 +200,10 @@ public class bookingcontroller {
         public BigDecimal total;
         public BigDecimal deposit;
         public String createdAt;
-        public ContactInfo contact;
+        public contactinfo contact;
 
-        public static BookingResponse from(booking b) {
-            BookingResponse r = new BookingResponse();
+        public static bookingresponse from(booking b) {
+            bookingresponse r = new bookingresponse();
             r.id = b.getBookingId();
             r.code = b.getBookingCode();
             r.carId = b.getCar() != null ? b.getCar().getCarId() : null;
@@ -231,7 +231,7 @@ public class bookingcontroller {
             r.createdAt = b.getCreatedAt() != null ? b.getCreatedAt().toLocalDate().toString() : LocalDate.now().toString();
 
             renter ren = b.getRenter();
-            ContactInfo c = new ContactInfo();
+            contactinfo c = new contactinfo();
             if (ren != null) {
                 c.name = ren.getFullName();
                 c.phone = ren.getPhoneNumber();
@@ -244,7 +244,7 @@ public class bookingcontroller {
         }
     }
 
-    public static class ContactInfo {
+    public static class contactinfo {
         public String name = "";
         public String phone = "";
         public String email = "";
