@@ -14,10 +14,12 @@ import { BOOKING_STATUS, DRIVER_STATUS, EXTRAS, PAYMENTS } from '@/data/constant
 import { cx, fmtDate, money } from '@/lib/format'
 import { settleKm, validKm } from '@/lib/pricing'
 
-export default function AdminBookings() {
+// ownerId có giá trị: chủ xe chỉ thấy đơn của xe mình
+export default function AdminBookings({ ownerId }) {
   const { t, l, lang } = useI18n()
   const toast = useToast()
-  const { bookings, getCar, drivers, updateBooking, saveDriver } = useStore()
+  const { bookings: allBookings, getCar, drivers, updateBooking, saveDriver } = useStore()
+  const bookings = useMemo(() => (ownerId ? allBookings.filter((b) => getCar(b.carId)?.ownerId === ownerId) : allBookings), [allBookings, getCar, ownerId])
   const [tab, setTab] = useState('all')
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
@@ -85,7 +87,7 @@ export default function AdminBookings() {
 
   return (
     <div>
-      <PageHead title={t('Quản lý đơn thuê', 'Bookings')} subtitle={`${bookings.length} ${t('đơn thuê', 'bookings')}`} />
+      <PageHead title={ownerId ? t('Đơn thuê xe của tôi', 'Bookings for my cars') : t('Quản lý đơn thuê', 'Bookings')} subtitle={`${bookings.length} ${t('đơn thuê', 'bookings')}`} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="flex gap-2 overflow-x-auto hide-scrollbar">
           {['all', ...Object.keys(BOOKING_STATUS)].map((k) => (
@@ -94,10 +96,10 @@ export default function AdminBookings() {
             </button>
           ))}
         </div>
-        <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1) }} placeholder={t('Mã đơn, khách, xe...', 'Code, customer, car...')} className="ml-auto w-full sm:w-64" />
+        <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1) }} placeholder={t('Mã đơn, người thuê, xe...', 'Code, renter, car...')} className="ml-auto w-full sm:w-64" />
       </div>
 
-      <Table head={[t('Mã đơn', 'Code'), t('Khách hàng', 'Customer'), t('Xe', 'Car'), t('Thời gian', 'Period'), t('Tổng tiền', 'Total'), t('Trạng thái', 'Status'), t('Thanh toán', 'Payment'), { label: '', right: true }]}
+      <Table head={[t('Mã đơn', 'Code'), t('Người thuê', 'Renter'), t('Xe', 'Car'), t('Thời gian', 'Period'), t('Tổng tiền', 'Total'), t('Trạng thái', 'Status'), t('Thanh toán', 'Payment'), { label: '', right: true }]}
         empty={rows.length === 0 && <div className="p-6"><Empty title={t('Không có đơn nào', 'No bookings')} /></div>}>
         {rows.map((b) => {
           const car = getCar(b.carId)
@@ -129,7 +131,7 @@ export default function AdminBookings() {
             <div className="mb-3 flex gap-2"><BookingBadge value={cur2.status} /><PaymentBadge value={cur2.paymentStatus} /></div>
             <div className="divide-y divide-line text-sm">
               {[
-                [t('Khách hàng', 'Customer'), `${cur2.contact.name} · ${cur2.contact.phone}`],
+                [t('Người thuê', 'Renter'), `${cur2.contact.name} · ${cur2.contact.phone}`],
                 ['Email', cur2.contact.email],
                 ...(cur2.contact.license ? [[t('Số GPLX', 'Licence'), cur2.contact.license]] : []),
                 [t('Xe', 'Car'), car2 ? `${car2.brand} ${car2.model} (${car2.plate})` : '—'],
@@ -145,7 +147,7 @@ export default function AdminBookings() {
                 [t('Tổng cộng', 'Total'), <b key="t" className="text-base text-primary">{money(cur2.total)}</b>],
               ].map(([a, b], i) => <div key={i} className="flex justify-between gap-4 py-2.5"><span className="text-muted">{a}</span><span className="text-right font-semibold">{b}</span></div>)}
             </div>
-            {cur2.withDriver && cur2.status !== 'cancelled' && cur2.status !== 'completed' && (
+            {!ownerId && cur2.withDriver && cur2.status !== 'cancelled' && cur2.status !== 'completed' && (
               <div className="mt-4 rounded-2xl bg-surface2 p-4">
                 <Select label={t('Phân công tài xế', 'Assign driver')} value={cur2.driverId || ''} onChange={(e) => assign(cur2, e.target.value)}>
                   <option value="">{t('Chưa phân công', 'Unassigned')}</option>

@@ -17,7 +17,8 @@ Cần Node.js 20 trở lên.
 
 | Vai trò | Email | Mật khẩu |
 |---|---|---|
-| Khách hàng | user@demo.com | user123 |
+| Người thuê (Renter) | user@demo.com | user123 |
+| Chủ xe (Owner) | owner@demo.com | owner123 |
 | Quản trị | admin@iudrive.vn | admin123 |
 
 ## Tính năng
@@ -42,7 +43,7 @@ src/
 
 ## Nối với Backend Spring Boot
 
-Hiện tại dữ liệu là **mock**, lưu trong `localStorage` (khóa `rc_db_v4`), nằm ở `src/context/StoreContext.jsx` và `src/data/seed.js`. Các trang chỉ gọi `useStore()` / `useAuth()` nên khi BE sẵn sàng bạn chỉ cần thay thân các hàm trong hai file context này bằng lời gọi `fetch`/`axios` tới `/api/...`.
+Hiện tại dữ liệu là **mock**, lưu trong `localStorage` (khóa `rc_db_v5`), nằm ở `src/context/StoreContext.jsx` và `src/data/seed.js`. Các trang chỉ gọi `useStore()` / `useAuth()` nên khi BE sẵn sàng bạn chỉ cần thay thân các hàm trong hai file context này bằng lời gọi `fetch`/`axios` tới `/api/...`.
 
 `vite.config.js` đã cấu hình proxy `/api` tới `http://localhost:8080`, nên khi dev không bị lỗi CORS.
 

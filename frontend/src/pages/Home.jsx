@@ -18,7 +18,7 @@ import { cx, fmtDate, money, moneyShort, seatGroup } from '@/lib/format'
 
 export default function Home() {
   const { t, l, lang } = useI18n()
-  const { cars, coupons } = useStore()
+  const { publicCars: cars, coupons } = useStore()
   const toast = useToast()
   const [faq, setFaq] = useState(0)
   useDocTitle('')

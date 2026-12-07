@@ -38,12 +38,12 @@ export function AuthProvider({ children }) {
   )
 
   const register = useCallback(
-    ({ name, email, phone, password }) => {
+    ({ name, email, phone, password, role }) => {
       if (users.some((x) => x.email.toLowerCase() === email.trim().toLowerCase())) return { ok: false, error: 'exists' }
       const u = {
         id: 'u' + Math.random().toString(36).slice(2, 8),
         name: name.trim(), email: email.trim(), phone: phone.trim(), password,
-        role: 'user', blocked: false, license: '', createdAt: todayISO(),
+        role: role === 'owner' ? 'owner' : 'user', blocked: false, license: '', createdAt: todayISO(),
       }
       saveUser(u)
       remember(u.id)
@@ -56,7 +56,7 @@ export function AuthProvider({ children }) {
   const updateProfile = useCallback((p) => user && saveUser({ id: user.id, ...p }), [user, saveUser])
 
   const value = useMemo(
-    () => ({ user, isAdmin: user?.role === 'admin', login, register, logout, updateProfile }),
+    () => ({ user, isAdmin: user?.role === 'admin', isOwner: user?.role === 'owner', login, register, logout, updateProfile }),
     [user, login, register, logout, updateProfile],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

@@ -1,7 +1,7 @@
 import { Route, Routes } from 'react-router-dom'
 import PublicLayout from './layouts/PublicLayout'
 import AdminLayout from './layouts/AdminLayout'
-import { RequireAdmin, RequireAuth, ScrollToTop } from './components/Guards'
+import { RequireAdmin, RequireAuth, RequireOwner, ScrollToTop } from './components/Guards'
 
 import Home from './pages/Home'
 import Cars from './pages/Cars'
@@ -19,6 +19,15 @@ import AdminBookings from './pages/admin/AdminBookings'
 import AdminCustomers from './pages/admin/AdminCustomers'
 import AdminDrivers from './pages/admin/AdminDrivers'
 import AdminCoupons from './pages/admin/AdminCoupons'
+import { useAuth } from './context/AuthContext'
+
+import OwnerDashboard from './pages/owner/OwnerDashboard'
+
+// Trang của chủ xe dùng lại bảng xe và bảng đơn, lọc theo người đang đăng nhập
+function OwnerPage({ page: Page }) {
+  const { user } = useAuth()
+  return <Page ownerId={user.id} />
+}
 
 export default function App() {
   return (
@@ -53,6 +62,12 @@ export default function App() {
           <Route path="customers" element={<AdminCustomers />} />
           <Route path="drivers" element={<AdminDrivers />} />
           <Route path="coupons" element={<AdminCoupons />} />
+        </Route>
+
+        <Route path="owner" element={<RequireOwner><AdminLayout owner /></RequireOwner>}>
+          <Route index element={<OwnerDashboard />} />
+          <Route path="cars" element={<OwnerPage page={AdminCars} />} />
+          <Route path="bookings" element={<OwnerPage page={AdminBookings} />} />
         </Route>
       </Routes>
     </>

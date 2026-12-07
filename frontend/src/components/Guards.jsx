@@ -19,6 +19,15 @@ export function RequireAdmin({ children }) {
   return children
 }
 
+// Chỉ chủ xe mới vào được trang chủ xe
+export function RequireOwner({ children }) {
+  const { user, isOwner } = useAuth()
+  const loc = useLocation()
+  if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />
+  if (!isOwner) return <Navigate to="/" replace />
+  return children
+}
+
 export function ScrollToTop() {
   const { pathname } = useLocation()
   useEffect(() => {

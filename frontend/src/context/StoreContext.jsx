@@ -7,7 +7,7 @@ import { addDays, todayISO } from '@/lib/format'
  * Khi nối BE thật: thay các hàm bên dưới bằng lời gọi axios/fetch tới /api/...
  * (các trang chỉ dùng useStore() nên không phải sửa giao diện).
  */
-const KEY = 'rc_db_v4'
+const KEY = 'rc_db_v5'
 const Ctx = createContext(null)
 export const useStore = () => useContext(Ctx)
 
@@ -49,6 +49,10 @@ export function StoreProvider({ children }) {
   const getCar = useCallback((id) => db.cars.find((c) => c.id === id), [db.cars])
   const getUser = useCallback((id) => db.users.find((u) => u.id === id), [db.users])
 
+  // Xe người thuê được thấy: đã được duyệt và chủ xe không bị khóa
+  const isListed = useCallback((c) => c.status !== 'pending' && !db.users.some((u) => u.id === c.ownerId && u.blocked), [db.users])
+  const publicCars = useMemo(() => db.cars.filter(isListed), [db.cars, isListed])
+
   const ratings = useMemo(() => {
     const m = {}
     db.reviews.forEach((r) => {
@@ -71,13 +75,14 @@ export function StoreProvider({ children }) {
   // Trạng thái xe trong khoảng ngày: available | booked | maintenance
   const carState = useCallback(
     (car, from, to) => {
+      if (!isListed(car)) return { state: 'maintenance' }
       if (car.status === 'maintenance') return { state: 'maintenance' }
       const f = from || todayISO()
       const t = to && to > f ? to : addDays(f, 1)
       const hit = db.bookings.find((b) => b.carId === car.id && ACTIVE.includes(b.status) && overlap(f, t, b.from, b.to))
       return hit ? { state: 'booked', until: hit.to } : { state: 'available' }
     },
-    [db.bookings],
+    [db.bookings, isListed],
   )
 
   // ---------- Thao tác ----------
@@ -122,12 +127,12 @@ export function StoreProvider({ children }) {
   const value = useMemo(
     () => ({
       ...db,
-      getCar, getUser, ratingOf, busyRanges, carState,
+      getCar, getUser, isListed, publicCars, ratingOf, busyRanges, carState,
       saveCar, deleteCar, createBooking, updateBooking, saveUser,
       saveDriver, deleteDriver, saveCoupon, deleteCoupon,
       addReview, toggleFav, toggleCompare, clearCompare, resetDemo,
     }),
-    [db, getCar, getUser, ratingOf, busyRanges, carState, saveCar, deleteCar, createBooking, updateBooking, saveUser, saveDriver, deleteDriver, saveCoupon, deleteCoupon, addReview, toggleFav, toggleCompare, clearCompare, resetDemo],
+    [db, getCar, getUser, isListed, publicCars, ratingOf, busyRanges, carState, saveCar, deleteCar, createBooking, updateBooking, saveUser, saveDriver, deleteDriver, saveCoupon, deleteCoupon, addReview, toggleFav, toggleCompare, clearCompare, resetDemo],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

@@ -86,7 +86,11 @@ export function buildSeed() {
     }
   })
 
+  // Xe của chủ xe demo; các xe còn lại là xe của công ty (ownerId trống)
+  cars.forEach((c) => { if (['c1', 'c2', 'c9', 'c10', 'c11'].includes(c.id)) c.ownerId = 'o1' })
+
   const users = [
+    { id: 'o1', name: 'Trần Chủ Xe', email: 'owner@demo.com', phone: '0987654321', password: 'owner123', role: 'owner', blocked: false, license: '', createdAt: addDays(today, -220) },
     { id: 'u0', name: 'Quản trị viên', email: 'admin@iudrive.vn', phone: '0900000000', password: 'admin123', role: 'admin', blocked: false, license: '', createdAt: addDays(today, -300) },
     { id: 'u1', name: 'Nguyễn Văn Demo', email: 'user@demo.com', phone: '0912345678', password: 'user123', role: 'user', blocked: false, license: '790123456789', createdAt: addDays(today, -120) },
     ...VN_NAMES.map((name, i) => ({
@@ -176,6 +180,10 @@ export function buildSeed() {
       })
     }
   })
+
+  // Một xe chủ xe vừa đăng, đang chờ admin duyệt
+  const base = cars[4]
+  cars.push({ ...base, id: 'c' + (cars.length + 1), ownerId: 'o1', plate: '51K-246.80', color: 'white', status: 'pending', isNew: true, createdAt: today })
 
   return { cars, users, drivers, coupons, bookings, reviews, favorites: ['c4', 'c10'], compare: [] }
 }

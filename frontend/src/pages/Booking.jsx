@@ -25,8 +25,9 @@ export default function Booking() {
   const { t, l, lang } = useI18n()
   const toast = useToast()
   const { user } = useAuth()
-  const { getCar, carState, coupons, createBooking } = useStore()
-  const car = getCar(id)
+  const { getCar, carState, coupons, createBooking, isListed } = useStore()
+  const found = getCar(id)
+  const car = found && isListed(found) && found.ownerId !== user?.id ? found : null
   useDocTitle(t('Đặt xe', 'Book a car'))
 
   const [from, setFrom] = useState(sp.get('from') || todayISO())

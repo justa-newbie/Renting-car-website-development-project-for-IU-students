@@ -70,6 +70,8 @@ const PasswordInput = ({ label, error, value, onChange, autoComplete }) => {
   )
 }
 
+const homeOf = (u) => ({ admin: '/admin', owner: '/owner' })[u.role] || '/'
+
 export function Login() {
   const { t } = useI18n()
   const { user, login } = useAuth()
@@ -80,7 +82,7 @@ export function Login() {
   const [err, setErr] = useState({})
   useDocTitle(t('Đăng nhập', 'Log in'))
 
-  if (user) return <Navigate to={loc.state?.from || (user.role === 'admin' ? '/admin' : '/')} replace />
+  if (user) return <Navigate to={loc.state?.from || homeOf(user)} replace />
 
   const submit = (e) => {
     e.preventDefault()
@@ -95,7 +97,7 @@ export function Login() {
       return
     }
     toast(t(`Xin chào, ${r.user.name}!`, `Welcome, ${r.user.name}!`))
-    nav(loc.state?.from || (r.user.role === 'admin' ? '/admin' : '/'), { replace: true })
+    nav(loc.state?.from || homeOf(r.user), { replace: true })
   }
 
   const fill = (email, password) => setF({ email, password })
@@ -110,7 +112,8 @@ export function Login() {
       <div className="mt-6 rounded-2xl bg-surface2 p-4 text-xs text-muted">
         <p className="mb-2 font-bold text-fg">{t('Tài khoản dùng thử (dữ liệu giả lập)', 'Demo accounts (mock data)')}</p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => fill('user@demo.com', 'user123')} className="cursor-pointer rounded-full bg-surface px-3 py-1.5 font-semibold hover:text-primary">{t('Khách hàng', 'Customer')}: user@demo.com</button>
+          <button type="button" onClick={() => fill('user@demo.com', 'user123')} className="cursor-pointer rounded-full bg-surface px-3 py-1.5 font-semibold hover:text-primary">{t('Người thuê', 'Renter')}: user@demo.com</button>
+          <button type="button" onClick={() => fill('owner@demo.com', 'owner123')} className="cursor-pointer rounded-full bg-surface px-3 py-1.5 font-semibold hover:text-primary">{t('Chủ xe', 'Owner')}: owner@demo.com</button>
           <button type="button" onClick={() => fill('admin@iudrive.vn', 'admin123')} className="cursor-pointer rounded-full bg-surface px-3 py-1.5 font-semibold hover:text-primary">Admin: admin@iudrive.vn</button>
         </div>
       </div>
@@ -123,10 +126,10 @@ export function Register() {
   const { user, register } = useAuth()
   const toast = useToast()
   const nav = useNavigate()
-  const [f, setF] = useState({ name: '', email: '', phone: '', password: '', confirm: '' })
+  const [f, setF] = useState({ name: '', email: '', phone: '', password: '', confirm: '', role: 'user' })
   const [err, setErr] = useState({})
   useDocTitle(t('Đăng ký', 'Sign up'))
-  if (user) return <Navigate to="/" replace />
+  if (user) return <Navigate to={homeOf(user)} replace />
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }))
 
   const submit = (e) => {
@@ -142,12 +145,17 @@ export function Register() {
     const r = register(f)
     if (!r.ok) return setErr({ email: t('Email này đã được đăng ký', 'This email is already registered') })
     toast(t('Tạo tài khoản thành công!', 'Account created!'))
-    nav('/', { replace: true })
+    nav(homeOf(r.user), { replace: true })
   }
 
   return (
     <Shell car="fortuner" title={t('Tạo tài khoản', 'Create account')} subtitle={t('Đăng ký miễn phí và nhận mã giảm giá cho lần thuê đầu tiên.', 'Sign up free and get a promo for your first rental.')} footer={<>{t('Đã có tài khoản?', 'Already have an account?')} <Link to="/login" className="font-bold text-primary hover:underline">{t('Đăng nhập', 'Log in')}</Link></>}>
       <form onSubmit={submit} className="space-y-4" noValidate>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('Bạn muốn', 'I want to')}>
+          {[['user', t('Tôi muốn thuê xe', 'I want to rent')], ['owner', t('Tôi cho thuê xe', 'I own a car')]].map(([k, label]) => (
+            <button type="button" key={k} role="radio" aria-checked={f.role === k} onClick={() => setF((s) => ({ ...s, role: k }))} className={cx('cursor-pointer rounded-2xl border-2 px-3 py-3 text-sm font-semibold', f.role === k ? 'border-primary text-primary' : 'border-line text-muted')}>{label}</button>
+          ))}
+        </div>
         <Input label={t('Họ và tên', 'Full name')} icon={User} value={f.name} onChange={set('name')} error={err.name} autoComplete="name" />
         <div className="grid gap-4 sm:grid-cols-2">
           <Input label="Email" icon={Mail} type="email" value={f.email} onChange={set('email')} error={err.email} autoComplete="email" />

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Check, Pencil, Plus, Trash2 } from 'lucide-react'
 import CarImage from '@/components/CarImage'
 import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
@@ -23,10 +23,12 @@ const blank = () => ({
   pricePerDay: 700000, driverFee: 400000, driverOnly: false, deposit: 3000000, kmLimit: 300, pricePerKm: 4000, city: CITIES[0], plate: '', status: 'active', features: [], isNew: false,
 })
 
-export default function AdminCars() {
+// ownerId có giá trị: trang của chủ xe (chỉ thấy xe mình, xe mới phải chờ admin duyệt)
+export default function AdminCars({ ownerId }) {
   const { t, l } = useI18n()
   const toast = useToast()
-  const { cars, bookings, saveCar, deleteCar, ratingOf } = useStore()
+  const { cars: allCars, bookings, saveCar, deleteCar, ratingOf, getUser } = useStore()
+  const cars = useMemo(() => (ownerId ? allCars.filter((c) => c.ownerId === ownerId) : allCars), [allCars, ownerId])
   const [q, setQ] = useState('')
   const [seat, setSeat] = useState('')
   const [status, setStatus] = useState('')
@@ -34,7 +36,9 @@ export default function AdminCars() {
   const [edit, setEdit] = useState(null) // car đang sửa/tạo
   const [errors, setErrors] = useState({})
   const [del, setDel] = useState(null)
-  useDocTitle(t('Quản lý xe', 'Vehicles'))
+  const title = ownerId ? t('Xe của tôi', 'My cars') : t('Quản lý xe', 'Vehicles')
+  useDocTitle(title)
+  const approve = (c) => { saveCar({ id: c.id, status: 'active' }); toast(`${c.brand} ${c.model}: ${t('đã duyệt', 'approved')}`) }
 
   const list = useMemo(() => cars.filter((c) => {
     if (q && !`${c.brand} ${c.model} ${c.plate}`.toLowerCase().includes(q.toLowerCase())) return false
@@ -61,8 +65,8 @@ export default function AdminCars() {
     if (!edit.plate.trim()) x.plate = t('Nhập biển số', 'Enter the plate')
     setErrors(x)
     if (Object.keys(x).length) return
-    saveCar({ ...edit, year: +edit.year, pricePerDay: +edit.pricePerDay, driverFee: +edit.driverFee, deposit: +edit.deposit, kmLimit: +edit.kmLimit, pricePerKm: +edit.pricePerKm, createdAt: edit.createdAt || todayISO() })
-    toast(edit.id ? t('Đã cập nhật xe', 'Car updated') : t('Đã thêm xe mới', 'Car added'))
+    saveCar({ ...edit, ownerId: edit.ownerId || ownerId, status: ownerId && !edit.id ? 'pending' : edit.status, year: +edit.year, pricePerDay: +edit.pricePerDay, driverFee: +edit.driverFee, deposit: +edit.deposit, kmLimit: +edit.kmLimit, pricePerKm: +edit.pricePerKm, createdAt: edit.createdAt || todayISO() })
+    toast(edit.id ? t('Đã cập nhật xe', 'Car updated') : ownerId ? t('Đã đăng xe, chờ admin duyệt', 'Submitted, awaiting approval') : t('Đã thêm xe mới', 'Car added'))
     setEdit(null)
   }
 
@@ -75,7 +79,7 @@ export default function AdminCars() {
 
   return (
     <div>
-      <PageHead title={t('Quản lý xe', 'Vehicles')} subtitle={`${cars.length} ${t('xe trong hệ thống', 'vehicles in the system')}`} action={<Button onClick={() => { setErrors({}); setEdit(blank()) }}><Plus className="size-4" />{t('Thêm xe', 'Add car')}</Button>} />
+      <PageHead title={title} subtitle={`${cars.length} ${ownerId ? t('xe bạn đang đăng', 'cars you listed') : t('xe trong hệ thống', 'vehicles in the system')}`} action={<Button onClick={() => { setErrors({}); setEdit(blank()) }}><Plus className="size-4" />{t('Thêm xe', 'Add car')}</Button>} />
 
       <div className="mb-4 flex flex-wrap gap-3">
         <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1) }} placeholder={t('Tìm hãng, mẫu, biển số...', 'Search brand, model, plate...')} className="w-full sm:w-72" />
@@ -94,7 +98,7 @@ export default function AdminCars() {
             <Td>
               <div className="flex items-center gap-3">
                 <div className="w-20 shrink-0 rounded-xl bg-surface2 p-1.5"><CarImage src={c.image} type={c.type} color={c.color} className="w-full" /></div>
-                <div className="min-w-0"><p className="font-bold">{c.brand} {c.model}</p><p className="text-xs text-muted">{c.year} · {c.plate} · {l(FUELS[c.fuel])}</p></div>
+                <div className="min-w-0"><p className="font-bold">{c.brand} {c.model}</p><p className="text-xs text-muted">{c.year} · {c.plate} · {l(FUELS[c.fuel])}</p>{!ownerId && c.ownerId && <p className="text-xs font-semibold text-primary">{t('Chủ xe', 'Owner')}: {getUser(c.ownerId)?.name}</p>}</div>
               </div>
             </Td>
             <Td>{c.seats}</Td>
@@ -104,6 +108,7 @@ export default function AdminCars() {
             <Td><CarStatusBadge value={c.status} /></Td>
             <Td right>
               <div className="flex justify-end gap-1">
+                {!ownerId && c.status === 'pending' && <IconBtn icon={Check} tone="success" label={t('Duyệt xe', 'Approve')} onClick={() => approve(c)} />}
                 <IconBtn icon={Pencil} label={t('Sửa', 'Edit')} onClick={() => { setErrors({}); setEdit({ ...c }) }} />
                 <IconBtn icon={Trash2} tone="danger" label={t('Xóa', 'Delete')} onClick={() => tryDelete(c)} />
               </div>
@@ -137,7 +142,7 @@ export default function AdminCars() {
               <Input label={t('Km gồm trong giá / ngày (0 = không giới hạn)', 'Included km / day (0 = unlimited)')} type="number" min="0" value={edit.kmLimit} onChange={(e) => set({ kmLimit: e.target.value })} error={errors.kmLimit} />
               <Input label={t('Giá mỗi km vượt (đ)', 'Price per extra km (VND)')} type="number" step="500" value={edit.pricePerKm} onChange={(e) => set({ pricePerKm: e.target.value })} error={errors.priceKm} />
               <Input wrapClass="sm:col-span-2" label={t('Ảnh xe (đường dẫn hoặc URL, để trống dùng hình vẽ)', 'Photo (path or URL, empty uses illustration)')} value={edit.image || ''} onChange={(e) => set({ image: e.target.value })} placeholder="/cars/c1.jpg" />
-              <Select label={t('Trạng thái', 'Status')} value={edit.status} onChange={(e) => set({ status: e.target.value })}>{Object.entries(CAR_STATUS).map(([k, v]) => <option key={k} value={k}>{l(v)}</option>)}</Select>
+              {!(ownerId && (!edit.id || edit.status === 'pending')) && <Select label={t('Trạng thái', 'Status')} value={edit.status} onChange={(e) => set({ status: e.target.value })}>{Object.entries(CAR_STATUS).filter(([k]) => !ownerId || k !== 'pending').map(([k, v]) => <option key={k} value={k}>{l(v)}</option>)}</Select>}
             </div>
 
             <div>
@@ -160,7 +165,7 @@ export default function AdminCars() {
 
             <div className="flex flex-wrap gap-6">
               <Switch checked={edit.driverOnly} onChange={(v) => set({ driverOnly: v })} label={t('Chỉ thuê kèm tài xế', 'Chauffeur only')} />
-              <Switch checked={edit.isNew} onChange={(v) => set({ isNew: v })} label={t('Gắn nhãn "Mới"', 'Mark as "New"')} />
+              {!ownerId && <Switch checked={edit.isNew} onChange={(v) => set({ isNew: v })} label={t('Gắn nhãn "Mới"', 'Mark as "New"')} />}
             </div>
           </form>
         )}

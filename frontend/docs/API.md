@@ -52,7 +52,8 @@ API trả danh sách: trả thẳng mảng. Nếu BE muốn phân trang thì th�
 | `color` | `white`, `black`, `silver`, `grey`, `red`, `blue`, `navy`, `brown` |
 | `fuel` | `gasoline`, `diesel`, `electric` |
 | `transmission` | `auto`, `manual` |
-| `status` | `active`, `maintenance` |
+| `status` | `pending` (chủ xe mới đăng, chờ admin duyệt), `active`, `maintenance` |
+| `ownerId` | id chủ xe; trống nếu là xe của công ty |
 | `city` | `Hà Nội`, `TP. Hồ Chí Minh`, `Đà Nẵng`, `Nha Trang` |
 | `features` | `bluetooth`, `camera`, `sunroof`, `gps`, `airbag`, `usb`, `cruise`, `dashcam`, `sensor`, `ac_rear`, `tv`, `mic`, `recline`, `luggage`, `wifi` |
 
@@ -65,7 +66,7 @@ Xe từ 16 chỗ: `driverOnly = true`, giá đã gồm tài xế. `plate` chỉ 
   "role": "user", "blocked": false, "license": "790123456789", "createdAt": "2026-07-01" }
 ```
 
-`role`: `user` hoặc `admin`. **Không bao giờ trả mật khẩu về FE.** BE phải băm mật khẩu (BCrypt).
+`role`: `user` (người thuê, bên BE là `RENTER`), `owner` (chủ xe) hoặc `admin`. Khi đăng ký, FE gửi `role` là `user` hoặc `owner`; BE không được cho đăng ký `admin`. **Không bao giờ trả mật khẩu về FE.** BE phải băm mật khẩu (BCrypt).
 
 ### Booking
 
@@ -220,3 +221,17 @@ Xe yêu thích, danh sách so sánh, chế độ Sáng/Tối, ngôn ngữ.
 - [ ] Ảnh xe: BE lưu đường dẫn hay cho tải file lên?
 - [ ] Có phân trang phía server không?
 - [ ] Thời hạn token, có cần refresh token không?
+
+## Chủ xe (role `owner`)
+
+BE phải tự kiểm tra xe/đơn thuộc về đúng chủ xe đang đăng nhập, không tin `ownerId` do FE gửi.
+
+| Method | Đường dẫn | Ghi chú |
+|---|---|---|
+| GET | `/owner/cars` | Xe của tôi |
+| POST | `/owner/cars` | BE gán `ownerId`, `status = pending` |
+| PUT / DELETE | `/owner/cars/{id}` | Chỉ xe của mình; không được tự đổi `pending` thành `active` |
+| GET | `/owner/bookings` | Đơn của các xe mình |
+| PATCH | `/owner/bookings/{id}/status` | `{status, actualKm}` |
+
+Admin duyệt xe bằng cách đổi `status` từ `pending` sang `active`. Xe `pending`, hoặc có chủ xe bị khóa, không hiện cho người thuê.

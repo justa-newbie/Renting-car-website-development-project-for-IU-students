@@ -23,8 +23,10 @@ export default function CarDetail() {
   const { t, l, lang } = useI18n()
   const toast = useToast()
   const { user } = useAuth()
-  const { cars, getCar, carState, busyRanges, ratingOf, reviews, addReview, favorites, toggleFav, compare, toggleCompare } = useStore()
-  const car = getCar(id)
+  const { publicCars: cars, getCar, carState, busyRanges, ratingOf, reviews, addReview, favorites, toggleFav, compare, toggleCompare, isListed } = useStore()
+  const found = getCar(id)
+  const mine = !!found?.ownerId && found.ownerId === user?.id
+  const car = found && (isListed(found) || mine || user?.role === 'admin') ? found : null
 
   const [from, setFrom] = useState(sp.get('from') || todayISO())
   const [to, setTo] = useState(sp.get('to') || addDays(sp.get('from') || todayISO(), 2))
@@ -53,6 +55,7 @@ export default function CarDetail() {
   const colorName = l(COLORS.find((c) => c.id === car.color))
 
   const book = () => {
+    if (mine) return toast(t('Đây là xe của bạn, không thể tự đặt', 'This is your own car'), 'error')
     if (st.state !== 'available') return toast(t('Xe không còn trống trong khoảng ngày này', 'This car is not available for these dates'), 'error')
     nav(`/booking/${car.id}?from=${from}&to=${to}${withDriver ? '&driver=1' : ''}`)
   }

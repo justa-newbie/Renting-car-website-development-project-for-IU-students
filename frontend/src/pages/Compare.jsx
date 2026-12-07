@@ -11,7 +11,7 @@ import { money } from '@/lib/format'
 
 export default function Compare() {
   const { t, l } = useI18n()
-  const { compare, getCar, toggleCompare, clearCompare, ratingOf, cars } = useStore()
+  const { compare, getCar, toggleCompare, clearCompare, ratingOf, publicCars: cars } = useStore()
   useDocTitle(t('So sánh xe', 'Compare cars'))
   const list = compare.map(getCar).filter(Boolean)
 
