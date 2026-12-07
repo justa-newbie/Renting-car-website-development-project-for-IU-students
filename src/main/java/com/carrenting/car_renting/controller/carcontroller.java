@@ -1,9 +1,9 @@
 package com.carrenting.car_renting.controller;
 
-import com.carrenting.car_renting.dao.BookingDao;
-import com.carrenting.car_renting.model.Booking;
-import com.carrenting.car_renting.model.Car;
-import com.carrenting.car_renting.service.CarService;
+import com.carrenting.car_renting.dao.bookingdao;
+import com.carrenting.car_renting.model.booking;
+import com.carrenting.car_renting.model.car;
+import com.carrenting.car_renting.service.carservice;
 import com.carrenting.car_renting.util.auditlogger;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -16,22 +16,22 @@ import java.util.Set;
 
 @RestController
 @RequestMapping("/api/cars")
-public class CarController {
+public class carcontroller {
 
     private static final Set<String> ACTIVE_BOOKING_STATUSES = Set.of("PENDING", "CONFIRMED", "ONGOING");
 
-    private final CarService carService;
-    private final BookingDao bookingDao;
+    private final carservice carService;
+    private final bookingdao bookingDao;
     private final auditlogger auditLogger;
 
-    public CarController(CarService carService, BookingDao bookingDao, auditlogger auditLogger) {
+    public carcontroller(carservice carService, bookingdao bookingDao, auditlogger auditLogger) {
         this.carService = carService;
         this.bookingDao = bookingDao;
         this.auditLogger = auditLogger;
     }
 
     @GetMapping
-    public List<Car> getCars(
+    public List<car> getCars(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String city,
             @RequestParam(required = false) String type) {
@@ -48,14 +48,14 @@ public class CarController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Car> getCarById(@PathVariable Integer id) {
+    public ResponseEntity<car> getCarById(@PathVariable Integer id) {
         return ResponseEntity.ok(carService.getCarById(id));
     }
 
     @GetMapping("/{id}/busy-dates")
     public ResponseEntity<List<Map<String, Object>>> getBusyDates(@PathVariable Integer id) {
         carService.getCarById(id);
-        List<Booking> bookings = bookingDao.findByCar_CarId(id);
+        List<booking> bookings = bookingDao.findByCar_CarId(id);
         List<Map<String, Object>> ranges = bookings.stream()
                 .filter(b -> b.getStatus() != null && ACTIVE_BOOKING_STATUSES.contains(b.getStatus().toUpperCase()))
                 .map(b -> Map.<String, Object>of(
@@ -67,22 +67,22 @@ public class CarController {
     }
 
     @PostMapping
-    public ResponseEntity<Car> createCar(@RequestBody Car car) {
+    public ResponseEntity<car> createCar(@RequestBody car car) {
         if (car.getStatus() != null) {
             car.setStatus(car.getStatus().trim().toUpperCase());
         }
-        Car created = carService.createCar(car);
+        car created = carService.createCar(car);
         auditLogger.logCurrentAdmin("CREATE_CAR", "CAR", String.valueOf(created.getCarId()),
                 "Created car " + created.getBrand() + " " + created.getModel());
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Car> updateCar(@PathVariable Integer id, @RequestBody Car updated) {
+    public ResponseEntity<car> updateCar(@PathVariable Integer id, @RequestBody car updated) {
         if (updated.getStatus() != null) {
             updated.setStatus(updated.getStatus().trim().toUpperCase());
         }
-        Car saved = carService.updateCar(id, updated);
+        car saved = carService.updateCar(id, updated);
         auditLogger.logCurrentAdmin("UPDATE_CAR", "CAR", String.valueOf(id),
                 "Updated car " + saved.getBrand() + " " + saved.getModel());
         return ResponseEntity.ok(saved);

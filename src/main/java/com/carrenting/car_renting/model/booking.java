@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "bookings")
-public class Booking {
+public class booking {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -23,11 +23,11 @@ public class Booking {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "car_id", nullable = false)
-    private Car car;
+    private car car;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "discount_id")
-    private Discount discount;
+    private discount discount;
 
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;
@@ -88,11 +88,11 @@ public class Booking {
     public renter getRenter() { return renter; }
     public void setRenter(renter renter) { this.renter = renter; }
 
-    public Car getCar() { return car; }
-    public void setCar(Car car) { this.car = car; }
+    public car getCar() { return car; }
+    public void setCar(car car) { this.car = car; }
 
-    public Discount getDiscount() { return discount; }
-    public void setDiscount(Discount discount) { this.discount = discount; }
+    public discount getDiscount() { return discount; }
+    public void setDiscount(discount discount) { this.discount = discount; }
 
     public LocalDate getStartDate() { return startDate; }
     public void setStartDate(LocalDate startDate) { this.startDate = startDate; }

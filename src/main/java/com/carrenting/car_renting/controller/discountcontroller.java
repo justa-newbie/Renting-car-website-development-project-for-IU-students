@@ -1,7 +1,7 @@
 package com.carrenting.car_renting.controller;
 
-import com.carrenting.car_renting.model.Discount;
-import com.carrenting.car_renting.service.DiscountService;
+import com.carrenting.car_renting.model.discount;
+import com.carrenting.car_renting.service.discountservice;
 import com.carrenting.car_renting.util.auditlogger;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -14,28 +14,28 @@ import java.util.Map;
 
 @RestController
 @RequestMapping({"/api/discounts", "/api/coupons"})
-public class DiscountController {
+public class discountcontroller {
 
-    private final DiscountService discountService;
+    private final discountservice discountService;
     private final auditlogger auditLogger;
 
-    public DiscountController(DiscountService discountService, auditlogger auditLogger) {
+    public discountcontroller(discountservice discountService, auditlogger auditLogger) {
         this.discountService = discountService;
         this.auditLogger = auditLogger;
     }
 
     @GetMapping
-    public List<Discount> getActiveDiscounts() {
+    public List<discount> getActiveDiscounts() {
         return discountService.getActiveDiscounts();
     }
 
     @GetMapping("/all")
-    public List<Discount> getAllDiscounts() {
+    public List<discount> getAllDiscounts() {
         return discountService.getAllDiscounts(Pageable.unpaged()).getContent();
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Discount> getDiscountById(@PathVariable Integer id) {
+    public ResponseEntity<discount> getDiscountById(@PathVariable Integer id) {
         return ResponseEntity.ok(discountService.getDiscountById(id));
     }
 
@@ -50,7 +50,7 @@ public class DiscountController {
                 : BigDecimal.ZERO;
 
         BigDecimal discountAmount = discountService.calculateDiscountAmount(code, subtotal);
-        Discount discount = discountService.getDiscountByCode(code);
+        discount discount = discountService.getDiscountByCode(code);
         return ResponseEntity.ok(Map.of(
                 "discount", discount,
                 "discountAmount", discountAmount
@@ -58,22 +58,22 @@ public class DiscountController {
     }
 
     @PostMapping
-    public ResponseEntity<Discount> createDiscount(@RequestBody Discount discount) {
+    public ResponseEntity<discount> createDiscount(@RequestBody discount discount) {
         if (discount.getType() != null) {
             discount.setType(discount.getType().trim().toUpperCase());
         }
-        Discount created = discountService.createDiscount(discount);
+        discount created = discountService.createDiscount(discount);
         auditLogger.logCurrentAdmin("CREATE_DISCOUNT", "DISCOUNT", String.valueOf(created.getDiscountId()),
                 "Created discount " + created.getCode());
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Discount> updateDiscount(@PathVariable Integer id, @RequestBody Discount updated) {
+    public ResponseEntity<discount> updateDiscount(@PathVariable Integer id, @RequestBody discount updated) {
         if (updated.getType() != null) {
             updated.setType(updated.getType().trim().toUpperCase());
         }
-        Discount saved = discountService.updateDiscount(id, updated);
+        discount saved = discountService.updateDiscount(id, updated);
         auditLogger.logCurrentAdmin("UPDATE_DISCOUNT", "DISCOUNT", String.valueOf(id),
                 "Updated discount " + saved.getCode());
         return ResponseEntity.ok(saved);

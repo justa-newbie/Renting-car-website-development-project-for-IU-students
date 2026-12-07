@@ -16,11 +16,11 @@ import java.util.Map;
  * Centralized exception handler for REST controllers.
  */
 @RestControllerAdvice
-public class GlobalExceptionHandler {
+public class globalexceptionhandler {
 
-    @ExceptionHandler(ResourceNotFoundException.class)
+    @ExceptionHandler(resourcenotfoundexception.class)
     public ResponseEntity<Map<String, Object>> handleResourceNotFound(
-            ResourceNotFoundException ex,
+            resourcenotfoundexception ex,
             HttpServletRequest request) {
         return buildErrorResponse(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI(), null);
     }

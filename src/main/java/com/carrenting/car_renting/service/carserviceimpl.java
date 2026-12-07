@@ -1,8 +1,8 @@
 package com.carrenting.car_renting.service;
 
-import com.carrenting.car_renting.dao.CarDao;
-import com.carrenting.car_renting.exception.ResourceNotFoundException;
-import com.carrenting.car_renting.model.Car;
+import com.carrenting.car_renting.dao.cardao;
+import com.carrenting.car_renting.exception.resourcenotfoundexception;
+import com.carrenting.car_renting.model.car;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -10,43 +10,43 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional(readOnly = true)
-public class CarServiceImpl implements CarService {
+public class carserviceimpl implements carservice {
 
-    private final CarDao carDao;
+    private final cardao carDao;
 
-    public CarServiceImpl(CarDao carDao) {
+    public carserviceimpl(cardao carDao) {
         this.carDao = carDao;
     }
 
     @Override
-    public Page<Car> getAllCars(Pageable pageable) {
+    public Page<car> getAllCars(Pageable pageable) {
         return carDao.findAll(pageable);
     }
 
     @Override
-    public Page<Car> getCarsByStatus(String status, Pageable pageable) {
+    public Page<car> getCarsByStatus(String status, Pageable pageable) {
         return carDao.findByStatus(status, pageable);
     }
 
     @Override
-    public Page<Car> getCarsByCity(String city, Pageable pageable) {
+    public Page<car> getCarsByCity(String city, Pageable pageable) {
         return carDao.findByCityIgnoreCase(city, pageable);
     }
 
     @Override
-    public Page<Car> getCarsByType(String type, Pageable pageable) {
+    public Page<car> getCarsByType(String type, Pageable pageable) {
         return carDao.findByTypeIgnoreCase(type, pageable);
     }
 
     @Override
-    public Car getCarById(Integer id) {
+    public car getCarById(Integer id) {
         return carDao.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Car", "id", id));
+                .orElseThrow(() -> new resourcenotfoundexception("Car", "id", id));
     }
 
     @Override
     @Transactional
-    public Car createCar(Car car) {
+    public car createCar(car car) {
         if (carDao.existsByPlate(car.getPlate())) {
             throw new IllegalArgumentException("Plate number already exists: " + car.getPlate());
         }
@@ -55,8 +55,8 @@ public class CarServiceImpl implements CarService {
 
     @Override
     @Transactional
-    public Car updateCar(Integer id, Car updated) {
-        Car existing = getCarById(id);
+    public car updateCar(Integer id, car updated) {
+        car existing = getCarById(id);
         existing.setBrand(updated.getBrand());
         existing.setModel(updated.getModel());
         existing.setYear(updated.getYear());
@@ -82,7 +82,7 @@ public class CarServiceImpl implements CarService {
     @Transactional
     public void deleteCar(Integer id) {
         if (!carDao.existsById(id)) {
-            throw new ResourceNotFoundException("Car", "id", id);
+            throw new resourcenotfoundexception("Car", "id", id);
         }
         carDao.deleteById(id);
     }

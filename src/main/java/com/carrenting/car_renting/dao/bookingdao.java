@@ -1,6 +1,6 @@
 package com.carrenting.car_renting.dao;
 
-import com.carrenting.car_renting.model.Booking;
+import com.carrenting.car_renting.model.booking;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,18 +13,18 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface BookingDao extends JpaRepository<Booking, Integer> {
+public interface bookingdao extends JpaRepository<booking, Integer> {
 
-    Optional<Booking> findByBookingCode(String bookingCode);
+    Optional<booking> findByBookingCode(String bookingCode);
 
-    Page<Booking> findByRenter_UserId(Integer userId, Pageable pageable);
+    Page<booking> findByRenter_UserId(Integer userId, Pageable pageable);
 
-    Page<Booking> findByStatus(String status, Pageable pageable);
+    Page<booking> findByStatus(String status, Pageable pageable);
 
-    List<Booking> findByCar_CarId(Integer carId);
+    List<booking> findByCar_CarId(Integer carId);
 
     @Query("""
-            SELECT COUNT(b) > 0 FROM Booking b
+            SELECT COUNT(b) > 0 FROM booking b
             WHERE b.car.carId = :carId
               AND b.status <> 'CANCELLED'
               AND b.startDate <= :endDate

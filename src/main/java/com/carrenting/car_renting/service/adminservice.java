@@ -6,7 +6,7 @@ import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
-public interface AdminService {
+public interface adminservice {
 
     Page<admin> getAllAdmins(Pageable pageable);
 

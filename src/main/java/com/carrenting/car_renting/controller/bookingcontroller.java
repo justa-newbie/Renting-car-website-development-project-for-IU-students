@@ -1,11 +1,11 @@
 package com.carrenting.car_renting.controller;
 
-import com.carrenting.car_renting.dao.BookingDao;
+import com.carrenting.car_renting.dao.bookingdao;
 import com.carrenting.car_renting.filter.authfilter;
-import com.carrenting.car_renting.model.Booking;
+import com.carrenting.car_renting.model.booking;
 import com.carrenting.car_renting.model.driverlicense;
 import com.carrenting.car_renting.model.renter;
-import com.carrenting.car_renting.service.BookingService;
+import com.carrenting.car_renting.service.bookingservice;
 import com.carrenting.car_renting.util.auditlogger;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -22,13 +22,13 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/bookings")
-public class BookingController {
+public class bookingcontroller {
 
-    private final BookingService bookingService;
-    private final BookingDao bookingDao;
+    private final bookingservice bookingService;
+    private final bookingdao bookingDao;
     private final auditlogger auditLogger;
 
-    public BookingController(BookingService bookingService, BookingDao bookingDao, auditlogger auditLogger) {
+    public bookingcontroller(bookingservice bookingService, bookingdao bookingDao, auditlogger auditLogger) {
         this.bookingService = bookingService;
         this.bookingDao = bookingDao;
         this.auditLogger = auditLogger;
@@ -36,7 +36,7 @@ public class BookingController {
 
     @GetMapping
     public List<BookingResponse> getAllBookings(@RequestParam(required = false) String status) {
-        List<Booking> bookings = (status != null && !status.isBlank())
+        List<booking> bookings = (status != null && !status.isBlank())
                 ? bookingService.getBookingsByStatus(status.trim().toUpperCase(), Pageable.unpaged()).getContent()
                 : bookingService.getAllBookings(Pageable.unpaged()).getContent();
         return bookings.stream().map(BookingResponse::from).toList();
@@ -61,7 +61,7 @@ public class BookingController {
         Integer userId = sessionUserId(request);
         boolean admin = isAdmin(request);
 
-        Booking booking = codeOrId.matches("\\d+")
+        booking booking = codeOrId.matches("\\d+")
                 ? bookingService.getBookingById(Integer.valueOf(codeOrId))
                 : bookingService.getBookingByCode(codeOrId);
 
@@ -81,7 +81,7 @@ public class BookingController {
             return ResponseEntity.badRequest().body(Map.of("message", "carId is required."));
         }
 
-        Booking bookingReq = new Booking();
+        booking bookingReq = new booking();
         bookingReq.setStartDate(req.from != null ? req.from : req.startDate);
         bookingReq.setEndDate(req.to != null ? req.to : req.endDate);
         bookingReq.setWithDriver(req.withDriver);
@@ -93,7 +93,7 @@ public class BookingController {
         bookingReq.setNote(req.note);
 
         String discountCode = req.couponCode != null ? req.couponCode : req.discountCode;
-        Booking created = bookingService.createBooking(userId, req.carId, bookingReq, discountCode);
+        booking created = bookingService.createBooking(userId, req.carId, bookingReq, discountCode);
 
         if (req.paymentStatus != null && "PAID".equalsIgnoreCase(req.paymentStatus.trim())) {
             created.setPaymentStatus("PAID");
@@ -113,7 +113,7 @@ public class BookingController {
             return ResponseEntity.badRequest().body(Map.of("message", "status is required."));
         }
         String normalized = rawStatus.trim().toUpperCase();
-        Booking updated = bookingService.updateBookingStatus(id, normalized);
+        booking updated = bookingService.updateBookingStatus(id, normalized);
 
         String rawPayStatus = body != null ? body.get("paymentStatus") : null;
         if (rawPayStatus != null && !rawPayStatus.isBlank()) {
@@ -136,13 +136,13 @@ public class BookingController {
     public ResponseEntity<?> cancelBooking(@PathVariable Integer id, HttpServletRequest request) {
         Integer userId = sessionUserId(request);
         boolean admin = isAdmin(request);
-        Booking existing = bookingService.getBookingById(id);
+        booking existing = bookingService.getBookingById(id);
 
         if (!admin && (userId == null || !existing.getRenter().getUserId().equals(userId))) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Forbidden"));
         }
 
-        Booking cancelled = bookingService.cancelBooking(id);
+        booking cancelled = bookingService.cancelBooking(id);
         return ResponseEntity.ok(BookingResponse.from(cancelled));
     }
 
@@ -202,7 +202,7 @@ public class BookingController {
         public String createdAt;
         public ContactInfo contact;
 
-        public static BookingResponse from(Booking b) {
+        public static BookingResponse from(booking b) {
             BookingResponse r = new BookingResponse();
             r.id = b.getBookingId();
             r.code = b.getBookingCode();

@@ -3,7 +3,7 @@ package com.carrenting.car_renting.service;
 import com.carrenting.car_renting.dao.admindao;
 import com.carrenting.car_renting.dao.driverlicensedao;
 import com.carrenting.car_renting.dao.renterdao;
-import com.carrenting.car_renting.exception.ResourceNotFoundException;
+import com.carrenting.car_renting.exception.resourcenotfoundexception;
 import com.carrenting.car_renting.model.admin;
 import com.carrenting.car_renting.model.driverlicense;
 import com.carrenting.car_renting.model.renter;
@@ -16,13 +16,13 @@ import java.util.List;
 
 @Service
 @Transactional(readOnly = true)
-public class DriverLicenseServiceImpl implements DriverLicenseService {
+public class driverlicenseserviceimpl implements driverlicenseservice {
 
     private final driverlicensedao licenseDao;
     private final renterdao renterDao;
     private final admindao adminDao;
 
-    public DriverLicenseServiceImpl(driverlicensedao licenseDao, renterdao renterDao, admindao adminDao) {
+    public driverlicenseserviceimpl(driverlicensedao licenseDao, renterdao renterDao, admindao adminDao) {
         this.licenseDao = licenseDao;
         this.renterDao = renterDao;
         this.adminDao = adminDao;
@@ -41,13 +41,13 @@ public class DriverLicenseServiceImpl implements DriverLicenseService {
     @Override
     public driverlicense getLicenseById(Integer id) {
         return licenseDao.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("DriverLicense", "id", id));
+                .orElseThrow(() -> new resourcenotfoundexception("DriverLicense", "id", id));
     }
 
     @Override
     public driverlicense getLicenseByRenterId(Integer userId) {
         return licenseDao.findByRenter_UserId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("DriverLicense", "renterId", userId));
+                .orElseThrow(() -> new resourcenotfoundexception("DriverLicense", "renterId", userId));
     }
 
     @Override
@@ -59,7 +59,7 @@ public class DriverLicenseServiceImpl implements DriverLicenseService {
     @Transactional
     public driverlicense createLicenseForRenter(Integer userId, driverlicense license) {
         renter foundRenter = renterDao.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Renter", "id", userId));
+                .orElseThrow(() -> new resourcenotfoundexception("Renter", "id", userId));
         if (licenseDao.existsByLicenseNumber(license.getLicenseNumber())) {
             throw new IllegalArgumentException("License number already exists: " + license.getLicenseNumber());
         }
@@ -73,7 +73,7 @@ public class DriverLicenseServiceImpl implements DriverLicenseService {
         driverlicense license = getLicenseById(id);
         if (adminId != null) {
             admin verifier = adminDao.findById(adminId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Admin", "id", adminId));
+                    .orElseThrow(() -> new resourcenotfoundexception("Admin", "id", adminId));
             license.setVerifiedBy(verifier);
         }
         license.setVerificationStatus(status);
@@ -84,7 +84,7 @@ public class DriverLicenseServiceImpl implements DriverLicenseService {
     @Transactional
     public void deleteLicense(Integer id) {
         if (!licenseDao.existsById(id)) {
-            throw new ResourceNotFoundException("DriverLicense", "id", id);
+            throw new resourcenotfoundexception("DriverLicense", "id", id);
         }
         licenseDao.deleteById(id);
     }

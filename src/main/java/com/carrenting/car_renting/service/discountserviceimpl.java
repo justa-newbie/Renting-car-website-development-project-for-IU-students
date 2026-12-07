@@ -1,8 +1,8 @@
 package com.carrenting.car_renting.service;
 
-import com.carrenting.car_renting.dao.DiscountDao;
-import com.carrenting.car_renting.exception.ResourceNotFoundException;
-import com.carrenting.car_renting.model.Discount;
+import com.carrenting.car_renting.dao.discountdao;
+import com.carrenting.car_renting.exception.resourcenotfoundexception;
+import com.carrenting.car_renting.model.discount;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -15,44 +15,44 @@ import java.util.List;
 
 @Service
 @Transactional(readOnly = true)
-public class DiscountServiceImpl implements DiscountService {
+public class discountserviceimpl implements discountservice {
 
-    private final DiscountDao discountDao;
+    private final discountdao discountDao;
 
-    public DiscountServiceImpl(DiscountDao discountDao) {
+    public discountserviceimpl(discountdao discountDao) {
         this.discountDao = discountDao;
     }
 
     @Override
-    public Page<Discount> getAllDiscounts(Pageable pageable) {
+    public Page<discount> getAllDiscounts(Pageable pageable) {
         return discountDao.findAll(pageable);
     }
 
     @Override
-    public List<Discount> getActiveDiscounts() {
+    public List<discount> getActiveDiscounts() {
         return discountDao.findByActiveTrue();
     }
 
     @Override
-    public Page<Discount> getActiveDiscounts(Pageable pageable) {
+    public Page<discount> getActiveDiscounts(Pageable pageable) {
         return discountDao.findByActiveTrue(pageable);
     }
 
     @Override
-    public Discount getDiscountById(Integer id) {
+    public discount getDiscountById(Integer id) {
         return discountDao.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Discount", "id", id));
+                .orElseThrow(() -> new resourcenotfoundexception("Discount", "id", id));
     }
 
     @Override
-    public Discount getDiscountByCode(String code) {
+    public discount getDiscountByCode(String code) {
         return discountDao.findByCodeIgnoreCase(code)
-                .orElseThrow(() -> new ResourceNotFoundException("Discount", "code", code));
+                .orElseThrow(() -> new resourcenotfoundexception("Discount", "code", code));
     }
 
     @Override
     public BigDecimal calculateDiscountAmount(String code, BigDecimal subtotal) {
-        Discount discount = getDiscountByCode(code);
+        discount discount = getDiscountByCode(code);
         validateDiscount(discount, subtotal);
 
         BigDecimal amount;
@@ -72,7 +72,7 @@ public class DiscountServiceImpl implements DiscountService {
 
     @Override
     @Transactional
-    public Discount createDiscount(Discount discount) {
+    public discount createDiscount(discount discount) {
         if (discountDao.existsByCodeIgnoreCase(discount.getCode())) {
             throw new IllegalArgumentException("Discount code already exists: " + discount.getCode());
         }
@@ -82,8 +82,8 @@ public class DiscountServiceImpl implements DiscountService {
 
     @Override
     @Transactional
-    public Discount updateDiscount(Integer id, Discount updated) {
-        Discount existing = getDiscountById(id);
+    public discount updateDiscount(Integer id, discount updated) {
+        discount existing = getDiscountById(id);
         existing.setCode(updated.getCode().toUpperCase());
         existing.setType(updated.getType());
         existing.setValue(updated.getValue());
@@ -100,12 +100,12 @@ public class DiscountServiceImpl implements DiscountService {
     @Transactional
     public void deleteDiscount(Integer id) {
         if (!discountDao.existsById(id)) {
-            throw new ResourceNotFoundException("Discount", "id", id);
+            throw new resourcenotfoundexception("Discount", "id", id);
         }
         discountDao.deleteById(id);
     }
 
-    private void validateDiscount(Discount discount, BigDecimal subtotal) {
+    private void validateDiscount(discount discount, BigDecimal subtotal) {
         if (!discount.isActive()) {
             throw new IllegalArgumentException("Discount code is inactive: " + discount.getCode());
         }

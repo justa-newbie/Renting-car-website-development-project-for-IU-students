@@ -1,7 +1,7 @@
 package com.carrenting.car_renting.service;
 
 import com.carrenting.car_renting.dao.userdao;
-import com.carrenting.car_renting.exception.ResourceNotFoundException;
+import com.carrenting.car_renting.exception.resourcenotfoundexception;
 import com.carrenting.car_renting.model.user;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -12,11 +12,11 @@ import java.util.List;
 
 @Service
 @Transactional(readOnly = true)
-public class UserServiceImpl implements UserService {
+public class userserviceimpl implements userservice {
 
     private final userdao userDao;
 
-    public UserServiceImpl(userdao userDao) {
+    public userserviceimpl(userdao userDao) {
         this.userDao = userDao;
     }
 
@@ -33,13 +33,13 @@ public class UserServiceImpl implements UserService {
     @Override
     public user getUserById(Integer id) {
         return userDao.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "id", id));
+                .orElseThrow(() -> new resourcenotfoundexception("User", "id", id));
     }
 
     @Override
     public user getUserByEmail(String email) {
         return userDao.findByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
+                .orElseThrow(() -> new resourcenotfoundexception("User", "email", email));
     }
 
     @Override
@@ -54,7 +54,7 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public void deleteUser(Integer id) {
         if (!userDao.existsById(id)) {
-            throw new ResourceNotFoundException("User", "id", id);
+            throw new resourcenotfoundexception("User", "id", id);
         }
         userDao.deleteById(id);
     }

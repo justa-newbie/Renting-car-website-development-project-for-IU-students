@@ -2,7 +2,7 @@ package com.carrenting.car_renting.service;
 
 import com.carrenting.car_renting.dao.admindao;
 import com.carrenting.car_renting.dao.userdao;
-import com.carrenting.car_renting.exception.ResourceNotFoundException;
+import com.carrenting.car_renting.exception.resourcenotfoundexception;
 import com.carrenting.car_renting.model.admin;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -14,13 +14,13 @@ import java.util.List;
 
 @Service
 @Transactional(readOnly = true)
-public class AdminServiceImpl implements AdminService {
+public class adminserviceimpl implements adminservice {
 
     private final admindao adminDao;
     private final userdao userDao;
     private final PasswordEncoder passwordEncoder;
 
-    public AdminServiceImpl(admindao adminDao, userdao userDao, PasswordEncoder passwordEncoder) {
+    public adminserviceimpl(admindao adminDao, userdao userDao, PasswordEncoder passwordEncoder) {
         this.adminDao = adminDao;
         this.userDao = userDao;
         this.passwordEncoder = passwordEncoder;
@@ -39,7 +39,7 @@ public class AdminServiceImpl implements AdminService {
     @Override
     public admin getAdminById(Integer id) {
         return adminDao.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Admin", "id", id));
+                .orElseThrow(() -> new resourcenotfoundexception("Admin", "id", id));
     }
 
     @Override
@@ -70,7 +70,7 @@ public class AdminServiceImpl implements AdminService {
     @Transactional
     public void deleteAdmin(Integer id) {
         if (!adminDao.existsById(id)) {
-            throw new ResourceNotFoundException("Admin", "id", id);
+            throw new resourcenotfoundexception("Admin", "id", id);
         }
         adminDao.deleteById(id);
     }

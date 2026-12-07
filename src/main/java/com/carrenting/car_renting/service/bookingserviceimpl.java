@@ -1,13 +1,13 @@
 package com.carrenting.car_renting.service;
 
-import com.carrenting.car_renting.dao.BookingDao;
-import com.carrenting.car_renting.dao.CarDao;
-import com.carrenting.car_renting.dao.DiscountDao;
+import com.carrenting.car_renting.dao.bookingdao;
+import com.carrenting.car_renting.dao.cardao;
+import com.carrenting.car_renting.dao.discountdao;
 import com.carrenting.car_renting.dao.renterdao;
-import com.carrenting.car_renting.exception.ResourceNotFoundException;
-import com.carrenting.car_renting.model.Booking;
-import com.carrenting.car_renting.model.Car;
-import com.carrenting.car_renting.model.Discount;
+import com.carrenting.car_renting.exception.resourcenotfoundexception;
+import com.carrenting.car_renting.model.booking;
+import com.carrenting.car_renting.model.car;
+import com.carrenting.car_renting.model.discount;
 import com.carrenting.car_renting.model.renter;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,20 +20,20 @@ import java.util.UUID;
 
 @Service
 @Transactional(readOnly = true)
-public class BookingServiceImpl implements BookingService {
+public class bookingserviceimpl implements bookingservice {
 
-    private final BookingDao bookingDao;
+    private final bookingdao bookingDao;
     private final renterdao renterDao;
-    private final CarDao carDao;
-    private final DiscountDao discountDao;
-    private final DiscountService discountService;
+    private final cardao carDao;
+    private final discountdao discountDao;
+    private final discountservice discountService;
 
-    public BookingServiceImpl(
-            BookingDao bookingDao,
+    public bookingserviceimpl(
+            bookingdao bookingDao,
             renterdao renterDao,
-            CarDao carDao,
-            DiscountDao discountDao,
-            DiscountService discountService) {
+            cardao carDao,
+            discountdao discountDao,
+            discountservice discountService) {
         this.bookingDao = bookingDao;
         this.renterDao = renterDao;
         this.carDao = carDao;
@@ -42,35 +42,35 @@ public class BookingServiceImpl implements BookingService {
     }
 
     @Override
-    public Page<Booking> getAllBookings(Pageable pageable) {
+    public Page<booking> getAllBookings(Pageable pageable) {
         return bookingDao.findAll(pageable);
     }
 
     @Override
-    public Page<Booking> getBookingsByRenter(Integer renterId, Pageable pageable) {
+    public Page<booking> getBookingsByRenter(Integer renterId, Pageable pageable) {
         return bookingDao.findByRenter_UserId(renterId, pageable);
     }
 
     @Override
-    public Page<Booking> getBookingsByStatus(String status, Pageable pageable) {
+    public Page<booking> getBookingsByStatus(String status, Pageable pageable) {
         return bookingDao.findByStatus(status, pageable);
     }
 
     @Override
-    public Booking getBookingById(Integer id) {
+    public booking getBookingById(Integer id) {
         return bookingDao.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", id));
+                .orElseThrow(() -> new resourcenotfoundexception("Booking", "id", id));
     }
 
     @Override
-    public Booking getBookingByCode(String bookingCode) {
+    public booking getBookingByCode(String bookingCode) {
         return bookingDao.findByBookingCode(bookingCode)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking", "bookingCode", bookingCode));
+                .orElseThrow(() -> new resourcenotfoundexception("Booking", "bookingCode", bookingCode));
     }
 
     @Override
     @Transactional
-    public Booking createBooking(Integer renterId, Integer carId, Booking bookingRequest, String discountCode) {
+    public booking createBooking(Integer renterId, Integer carId, booking bookingRequest, String discountCode) {
         if (bookingRequest.getStartDate() == null || bookingRequest.getEndDate() == null) {
             throw new IllegalArgumentException("Start date and end date are required.");
         }
@@ -79,9 +79,9 @@ public class BookingServiceImpl implements BookingService {
         }
 
         renter foundRenter = renterDao.findById(renterId)
-                .orElseThrow(() -> new ResourceNotFoundException("Renter", "id", renterId));
-        Car foundCar = carDao.findById(carId)
-                .orElseThrow(() -> new ResourceNotFoundException("Car", "id", carId));
+                .orElseThrow(() -> new resourcenotfoundexception("Renter", "id", renterId));
+        car foundCar = carDao.findById(carId)
+                .orElseThrow(() -> new resourcenotfoundexception("Car", "id", carId));
 
         if (!"ACTIVE".equalsIgnoreCase(foundCar.getStatus())) {
             throw new IllegalArgumentException("Car is not available for booking.");
@@ -98,7 +98,7 @@ public class BookingServiceImpl implements BookingService {
         BigDecimal totalPrice = basePrice.add(driverCost);
 
         BigDecimal discountAmount = BigDecimal.ZERO;
-        Discount appliedDiscount = null;
+        discount appliedDiscount = null;
         if (discountCode != null && !discountCode.isBlank()) {
             discountAmount = discountService.calculateDiscountAmount(discountCode.trim(), totalPrice);
             appliedDiscount = discountService.getDiscountByCode(discountCode.trim());
@@ -106,7 +106,7 @@ public class BookingServiceImpl implements BookingService {
             discountDao.save(appliedDiscount);
         }
 
-        Booking booking = new Booking();
+        booking booking = new booking();
         booking.setBookingCode("IU" + UUID.randomUUID().toString().substring(0, 6).toUpperCase());
         booking.setRenter(foundRenter);
         booking.setCar(foundCar);
@@ -129,16 +129,16 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     @Transactional
-    public Booking updateBookingStatus(Integer id, String status) {
-        Booking booking = getBookingById(id);
+    public booking updateBookingStatus(Integer id, String status) {
+        booking booking = getBookingById(id);
         booking.setStatus(status);
         return bookingDao.save(booking);
     }
 
     @Override
     @Transactional
-    public Booking cancelBooking(Integer id) {
-        Booking booking = getBookingById(id);
+    public booking cancelBooking(Integer id) {
+        booking booking = getBookingById(id);
         if ("COMPLETED".equalsIgnoreCase(booking.getStatus())
                 || "CANCELLED".equalsIgnoreCase(booking.getStatus())) {
             throw new IllegalArgumentException("Booking cannot be cancelled in status: " + booking.getStatus());
@@ -154,7 +154,7 @@ public class BookingServiceImpl implements BookingService {
     @Transactional
     public void deleteBooking(Integer id) {
         if (!bookingDao.existsById(id)) {
-            throw new ResourceNotFoundException("Booking", "id", id);
+            throw new resourcenotfoundexception("Booking", "id", id);
         }
         bookingDao.deleteById(id);
     }

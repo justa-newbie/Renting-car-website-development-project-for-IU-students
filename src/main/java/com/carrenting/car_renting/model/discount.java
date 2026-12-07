@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "discounts")
-public class Discount {
+public class discount {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
