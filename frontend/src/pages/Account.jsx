@@ -184,7 +184,7 @@ export function MyBookings() {
           <div className="divide-y divide-line text-sm">
             {[
               [t('Xe', 'Car'), (() => { const c = getCar(detail.carId); return c ? `${c.brand} ${c.model} ${c.year}` : '—' })()],
-              [t('Thời gian', 'Period'), `${fmtDate(detail.from, lang)} → ${fmtDate(detail.to, lang)} (${detail.days} ${t('ngày', 'days')})`],
+              [t('Thời gian', 'Period'), `${fmtDate(detail.from, lang)} → ${fmtDate(detail.to, lang)} (${detail.days} ${t('ngày', 'days')})${detail.actualKm != null ? ` · ${detail.actualKm} km${detail.kmFee ? ` (${t('phụ trội', 'extra')} ${money(detail.kmFee)})` : ''}` : detail.kmIncluded ? ` · ${t('gồm', 'incl.')} ${detail.kmIncluded} km` : ''}`],
               [t('Nhận xe tại', 'Pickup'), detail.pickup],
               [t('Hình thức', 'Type'), detail.withDriver ? t('Có tài xế', 'Chauffeur') : t('Tự lái', 'Self-drive')],
               [t('Dịch vụ thêm', 'Extras'), detail.extras.length ? detail.extras.map((id) => l(EXTRAS.find((e) => e.id === id))).join(', ') : '—'],

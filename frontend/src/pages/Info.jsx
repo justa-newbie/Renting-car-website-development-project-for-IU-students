@@ -196,7 +196,7 @@ export function Contact() {
 
 export function Credits() {
   const { t } = useI18n()
-  const { cars } = useStore()
+  const { publicCars: cars } = useStore()
   useDocTitle(t('Nguồn ảnh', 'Image credits'))
   const rows = Object.entries(imageCredits)
   return (

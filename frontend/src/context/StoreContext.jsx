@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { buildSeed } from '@/data/seed'
 import { addDays, todayISO } from '@/lib/format'
-import { bookingApi, carApi, couponApi, userApi } from '@/services/api'
+import { bookingApi, carApi, couponApi, ownerApi, userApi } from '@/services/api'
 import { useAuth } from './AuthContext'
 
 /**
@@ -38,12 +38,13 @@ const upsertLocal = (list, item, prefix) => {
 }
 
 export function StoreProvider({ children }) {
-  const { user, isAdmin } = useAuth()
+  const { user, isAdmin, isOwner } = useAuth()
 
   const [cars, setCars] = useState([])
   const [bookings, setBookings] = useState([])
   const [coupons, setCoupons] = useState([])
   const [users, setUsers] = useState([])
+  const [ownerApiError, setOwnerApiError] = useState(false) // BE chưa có API chủ xe
   const [busyMap, setBusyMap] = useState({})
   const [local, setLocal] = useState(loadLocal)
 
@@ -65,7 +66,7 @@ export function StoreProvider({ children }) {
       .catch(() => setCars([]))
   }, [])
 
-  // Tải dữ liệu theo phiên đăng nhập (khách hàng / admin)
+  // Tải dữ liệu theo phiên đăng nhập (người thuê / chủ xe / admin)
   useEffect(() => {
     let active = true
     if (!user) {
@@ -81,11 +82,23 @@ export function StoreProvider({ children }) {
     }
 
     if (isAdmin) {
-      Promise.allSettled([bookingApi.list(), couponApi.all(), userApi.listRenters()]).then(([bRes, cRes, uRes]) => {
+      Promise.allSettled([bookingApi.list(), couponApi.all(), userApi.listRenters(), userApi.listOwners()]).then(([bRes, cRes, uRes, oRes]) => {
         if (!active) return
         if (bRes.status === 'fulfilled') setBookings(bRes.value)
         if (cRes.status === 'fulfilled') setCoupons(cRes.value)
-        if (uRes.status === 'fulfilled') setUsers(uRes.value)
+        setUsers([...(uRes.value || []), ...(oRes.value || [])])
+      })
+    } else if (isOwner) {
+      setBookings([])
+      Promise.allSettled([ownerApi.bookings(), ownerApi.cars()]).then(([bRes, cRes]) => {
+        if (!active) return
+        setOwnerApiError(bRes.status === 'rejected' || cRes.status === 'rejected')
+        if (bRes.status === 'fulfilled') setBookings(bRes.value)
+        // Gộp xe của chủ (kể cả xe chờ duyệt) vào danh sách chung
+        if (cRes.status === 'fulfilled') {
+          setCars((prev) => [...cRes.value, ...prev.filter((c) => !cRes.value.some((m) => m.id === c.id))])
+        }
+        setUsers([user])
       })
     } else {
       Promise.allSettled([bookingApi.mine(), couponApi.active()]).then(([bRes, cRes]) => {
@@ -99,11 +112,15 @@ export function StoreProvider({ children }) {
     return () => {
       active = false
     }
-  }, [user, isAdmin])
+  }, [user, isAdmin, isOwner])
 
   // ---------- Truy vấn ----------
   const getCar = useCallback((id) => cars.find((c) => c.id === String(id)), [cars])
   const getUser = useCallback((id) => users.find((u) => u.id === String(id)), [users])
+
+  // Xe người thuê được thấy: đã được duyệt và chủ xe không bị khóa
+  const isListed = useCallback((c) => c.status !== 'pending' && !users.some((u) => u.id === c.ownerId && u.blocked), [users])
+  const publicCars = useMemo(() => cars.filter(isListed), [cars, isListed])
 
   const ratings = useMemo(() => {
     const m = {}
@@ -148,31 +165,39 @@ export function StoreProvider({ children }) {
   // Trạng thái xe trong khoảng ngày: available | booked | maintenance
   const carState = useCallback(
     (car, from, to) => {
-      if (car.status === 'maintenance') return { state: 'maintenance' }
+      if (car.status === 'maintenance' || !isListed(car)) return { state: 'maintenance' }
       const f = from || todayISO()
       const t = to && to > f ? to : addDays(f, 1)
       const ranges = busyRanges(car.id)
       const hit = ranges.find((b) => overlap(f, t, b.from, b.to))
       return hit ? { state: 'booked', until: hit.to } : { state: 'available' }
     },
-    [busyRanges],
+    [busyRanges, isListed],
   )
 
   // ---------- Thao tác Backend API ----------
   const saveCar = useCallback(
     async (car) => {
-      const exists = car.id && cars.some((c) => c.id === String(car.id))
-      const saved = exists ? await carApi.update(car.id, car) : await carApi.create(car)
+      const old = car.id ? cars.find((c) => c.id === String(car.id)) : null
+      const exists = !!old
+      // BE ghi đè toàn bộ xe khi sửa, nên luôn gửi đủ các trường (vd. nút duyệt chỉ đổi status)
+      const data = { ...old, ...car }
+      const saved = isOwner
+        ? await (exists ? ownerApi.updateCar(car.id, data) : ownerApi.createCar(data))
+        : await (exists ? carApi.update(car.id, data) : carApi.create(data))
       setCars((prev) => (exists ? prev.map((c) => (c.id === saved.id ? saved : c)) : [saved, ...prev]))
       return saved
     },
-    [cars],
+    [cars, isOwner],
   )
 
-  const deleteCar = useCallback(async (id) => {
-    await carApi.remove(id)
-    setCars((prev) => prev.filter((c) => c.id !== String(id)))
-  }, [])
+  const deleteCar = useCallback(
+    async (id) => {
+      await (isOwner ? ownerApi.removeCar(id) : carApi.remove(id))
+      setCars((prev) => prev.filter((c) => c.id !== String(id)))
+    },
+    [isOwner],
+  )
 
   const createBooking = useCallback(async (data) => {
     const created = await bookingApi.create(data)
@@ -188,19 +213,24 @@ export function StoreProvider({ children }) {
   const updateBooking = useCallback(
     async (id, patch) => {
       let updated = null
-      if (patch.status === 'cancelled' && !isAdmin) {
+      const extra = {
+        ...(patch.paymentStatus ? { paymentStatus: patch.paymentStatus.toUpperCase() } : {}),
+        ...(patch.actualKm != null ? { actualKm: patch.actualKm } : {}),
+      }
+      if (patch.status && isOwner) {
+        updated = await ownerApi.setStatus(id, patch.status, extra)
+      } else if (patch.status === 'cancelled' && !isAdmin) {
         updated = await bookingApi.cancel(id)
       } else if (patch.status) {
-        updated = await bookingApi.setStatus(id, patch.status, {
-          ...(patch.paymentStatus ? { paymentStatus: patch.paymentStatus.toUpperCase() } : {}),
-        })
+        updated = await bookingApi.setStatus(id, patch.status, extra)
       }
+      // Số liệu BE trả về được ưu tiên hơn số FE tự tính
       setBookings((prev) =>
-        prev.map((b) => (b.id === String(id) ? { ...b, ...(updated || {}), ...patch } : b)),
+        prev.map((b) => (b.id === String(id) ? { ...b, ...patch, ...(updated || {}) } : b)),
       )
       return updated
     },
-    [isAdmin],
+    [isAdmin, isOwner],
   )
 
   const saveUser = useCallback(async (u) => {
@@ -257,6 +287,9 @@ export function StoreProvider({ children }) {
   const value = useMemo(
     () => ({
       cars,
+      publicCars,
+      isListed,
+      ownerApiError,
       bookings,
       coupons,
       users,
@@ -287,6 +320,9 @@ export function StoreProvider({ children }) {
     }),
     [
       cars,
+      publicCars,
+      isListed,
+      ownerApiError,
       bookings,
       coupons,
       users,

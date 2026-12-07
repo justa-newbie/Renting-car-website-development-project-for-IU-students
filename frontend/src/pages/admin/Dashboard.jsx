@@ -73,7 +73,7 @@ export default function Dashboard() {
         <StatCard icon={Wallet} label={t('Doanh thu tháng này', 'Revenue this month')} value={moneyShort(data.revenue[5].value)} delta={data.delta} />
         <StatCard icon={CalendarCheck} tone="blue" label={`${t('Chuyến tháng này', 'Trips this month')} · ${data.pending} ${t('chờ duyệt', 'pending')}`} value={data.thisMonthTrips} />
         <StatCard icon={CarFront} tone="green" label={`${t('Xe đang cho thuê', 'Cars on rent')} / ${cars.length}`} value={data.rentedNow} />
-        <StatCard icon={Users} tone="amber" label={t('Khách hàng', 'Customers')} value={data.customers} />
+        <StatCard icon={Users} tone="amber" label={t('Người thuê', 'Renters')} value={data.customers} />
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[2fr_1fr]">

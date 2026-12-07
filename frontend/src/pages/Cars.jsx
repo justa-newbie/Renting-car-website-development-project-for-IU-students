@@ -19,7 +19,7 @@ const toggleIn = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [..
 
 export default function Cars() {
   const { t, l } = useI18n()
-  const { cars, carState, ratingOf } = useStore()
+  const { publicCars: cars, carState, ratingOf } = useStore()
   const [sp] = useSearchParams()
   useDocTitle(t('Thuê xe', 'Rent a car'))
 

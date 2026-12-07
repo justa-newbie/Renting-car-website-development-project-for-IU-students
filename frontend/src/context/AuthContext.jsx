@@ -42,16 +42,18 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  const register = useCallback(async ({ name, email, phone, password }) => {
+  const register = useCallback(async ({ name, email, phone, password, role }) => {
     try {
       const u = await authApi.register({
         name: name.trim(),
         email: email.trim(),
         phone: phone.trim(),
         password,
+        role: role === 'owner' ? 'owner' : 'user',
       })
       setUser(u)
-      return { ok: true, user: u }
+      // BE chưa hỗ trợ chủ xe thì tài khoản vẫn tạo ra là người thuê, cần báo cho người dùng biết
+      return { ok: true, user: u, ownerUnsupported: role === 'owner' && u.role !== 'owner' }
     } catch (err) {
       if (err.status === 409) {
         return { ok: false, error: 'exists', code: err.code, message: err.message }
@@ -84,6 +86,7 @@ export function AuthProvider({ children }) {
       user,
       loading,
       isAdmin: user?.role === 'admin',
+      isOwner: user?.role === 'owner',
       login,
       register,
       logout,

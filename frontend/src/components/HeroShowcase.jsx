@@ -16,7 +16,7 @@ const SLIDES = [
 /** Sân khấu showroom: xe tách nền, ánh sáng, chữ nền, phản chiếu, nghiêng theo chuột, tự chuyển cảnh */
 export default function HeroShowcase() {
   const { t, l } = useI18n()
-  const { cars, ratingOf } = useStore()
+  const { publicCars: cars, ratingOf } = useStore()
   const [i, setI] = useState(0)
   const [paused, setPaused] = useState(false)
   const stage = useRef(null)

@@ -12,7 +12,7 @@ export const normalizeUser = (raw) => {
     name: u.name || u.fullName || '',
     email: u.email || '',
     phone: u.phone || u.phoneNumber || '',
-    role: roleRaw === 'admin' ? 'admin' : 'user',
+    role: roleRaw === 'admin' || roleRaw === 'owner' ? roleRaw : 'user', // BE gọi người thuê là RENTER
     blocked: u.blocked !== undefined ? Boolean(u.blocked) : u.active === false,
     license: u.license ?? u.driverLicense?.licenseNumber ?? '',
     createdAt: toDateStr(u.createdAt),
@@ -36,6 +36,8 @@ export const normalizeCar = (c) => {
     driverFee: Number(c.driverFee || 0),
     deposit: Number(c.deposit || 0),
     kmLimit: Number(c.kmLimit || 0),
+    pricePerKm: Number(c.pricePerKm || 0),
+    ownerId: toStrId(c.ownerId ?? c.owner?.userId),
     city: c.city || '',
     plate: c.plate || '',
     status: (c.status || 'active').toLowerCase(),
@@ -71,6 +73,14 @@ export const normalizeBooking = (b) => {
     status: (b.status || 'pending').toLowerCase(),
     note: b.note || '',
     days: Number(b.days || 1),
+    kmIncluded: Number(b.kmIncluded || 0),
+    pricePerKm: Number(b.pricePerKm || 0),
+    actualKm: b.actualKm ?? null,
+    extraKm: Number(b.extraKm || 0),
+    kmFee: Number(b.kmFee || 0),
+    base: Number(b.base ?? b.subtotal ?? b.totalPrice ?? 0),
+    driverFee: Number(b.driverFee || 0),
+    extrasFee: Number(b.extrasFee || 0),
     subtotal: Number(b.subtotal ?? b.totalPrice ?? 0),
     discount: Number(b.discount ?? b.discountAmount ?? 0),
     total: Number(b.total ?? b.finalPrice ?? 0),
@@ -118,13 +128,27 @@ export const authApi = {
   changePassword: (oldPassword, newPassword) => http.put('/users/me/password', { oldPassword, newPassword }),
 }
 
+// BE tự quản lý id và ngày tạo; gửi createdAt dạng 'YYYY-MM-DD' làm BE lỗi 500
+const carBody = ({ id, createdAt, ...data }) => ({ ...data, status: (data.status || 'active').toUpperCase() })
+
 export const carApi = {
   list: async (filters) => (await http.get('/cars', filters)).map(normalizeCar),
   get: async (id) => normalizeCar(await http.get(`/cars/${id}`)),
   busyDates: (id) => http.get(`/cars/${id}/busy-dates`),
-  create: async (data) => normalizeCar(await http.post('/cars', { ...data, status: (data.status || 'active').toUpperCase() })),
-  update: async (id, data) => normalizeCar(await http.put(`/cars/${id}`, { ...data, status: (data.status || 'active').toUpperCase() })),
+  create: async (data) => normalizeCar(await http.post('/cars', carBody(data))),
+  update: async (id, data) => normalizeCar(await http.put(`/cars/${id}`, carBody(data))),
   remove: (id) => http.delete(`/cars/${id}`),
+}
+
+// Chủ xe: BE tự lấy người đang đăng nhập, FE không gửi ownerId để phân quyền
+export const ownerApi = {
+  cars: async () => (await http.get('/owner/cars')).map(normalizeCar),
+  createCar: async (data) => normalizeCar(await http.post('/owner/cars', carBody(data))),
+  updateCar: async (id, data) => normalizeCar(await http.put(`/owner/cars/${id}`, carBody(data))),
+  removeCar: (id) => http.delete(`/owner/cars/${id}`),
+  bookings: async () => (await http.get('/owner/bookings')).map(normalizeBooking),
+  setStatus: async (id, status, extra = {}) =>
+    normalizeBooking(await http.patch(`/owner/bookings/${id}/status`, { status: status.toUpperCase(), ...extra })),
 }
 
 export const bookingApi = {
@@ -168,5 +192,6 @@ export const couponApi = {
 
 export const userApi = {
   listRenters: async () => (await http.get('/renters')).map(normalizeUser),
+  listOwners: async () => (await http.get('/owners')).map((u) => ({ ...normalizeUser(u), role: 'owner' })),
   setBlocked: (id, blocked) => http.patch(`/users/${id}/status`, { active: !blocked }),
 }

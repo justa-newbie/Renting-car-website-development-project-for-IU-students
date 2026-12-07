@@ -7,18 +7,24 @@ import { useAuth } from '@/context/AuthContext'
 import { useI18n } from '@/context/I18nContext'
 import { cx, initials } from '@/lib/format'
 
-export default function AdminLayout() {
+export default function AdminLayout({ owner }) {
   const { t } = useI18n()
   const { user, logout } = useAuth()
   const nav = useNavigate()
   const [collapsed, setCollapsed] = useState(false)
   const [mobile, setMobile] = useState(false)
 
-  const items = [
+  const home = owner ? '/owner' : '/admin'
+
+  const items = owner ? [
+    { to: '/owner', end: true, icon: LayoutDashboard, label: t('Tổng quan', 'Dashboard') },
+    { to: '/owner/cars', icon: CarFront, label: t('Xe của tôi', 'My cars') },
+    { to: '/owner/bookings', icon: CalendarCheck, label: t('Đơn thuê', 'Bookings') },
+  ] : [
     { to: '/admin', end: true, icon: LayoutDashboard, label: t('Tổng quan', 'Dashboard') },
     { to: '/admin/cars', icon: CarFront, label: t('Quản lý xe', 'Vehicles') },
     { to: '/admin/bookings', icon: CalendarCheck, label: t('Đơn thuê', 'Bookings') },
-    { to: '/admin/customers', icon: Users, label: t('Khách hàng', 'Customers') },
+    { to: '/admin/customers', icon: Users, label: t('Tài khoản', 'Accounts') },
     { to: '/admin/drivers', icon: IdCard, label: t('Tài xế', 'Drivers') },
     { to: '/admin/coupons', icon: Ticket, label: t('Mã giảm giá', 'Coupons') },
   ]
@@ -26,7 +32,7 @@ export default function AdminLayout() {
   const Side = ({ mini }) => (
     <div className="flex h-full flex-col gap-1 p-4">
       <div className={cx('mb-6 flex items-center', mini ? 'justify-center' : 'justify-between')}>
-        {mini ? <Link to="/admin" className="grid size-10 place-items-center rounded-2xl bg-primary text-onprimary"><CarFront className="size-5" /></Link> : <Logo to="/admin" />}
+        {mini ? <Link to={home} className="grid size-10 place-items-center rounded-2xl bg-primary text-onprimary"><CarFront className="size-5" /></Link> : <Logo to={home} />}
       </div>
       {items.map((i) => (
         <NavLink

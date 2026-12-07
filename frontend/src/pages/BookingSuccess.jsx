@@ -46,6 +46,8 @@ export default function BookingSuccess() {
             {row(t('Địa điểm nhận xe', 'Pickup'), b.pickup)}
             {row(t('Hình thức', 'Type'), b.withDriver ? t('Có tài xế', 'With driver') : t('Tự lái', 'Self-drive'))}
             {b.extras.length > 0 && row(t('Dịch vụ thêm', 'Extras'), b.extras.map((id) => l(EXTRAS.find((e) => e.id === id))).join(', '))}
+            {b.kmIncluded > 0 && row(t('Số km gồm trong giá', 'Included distance'), `${b.kmIncluded} km · ${t('vượt', 'extra')} ${money(b.pricePerKm)}/km`)}
+            {b.kmFee > 0 && row(`${t('Phụ trội', 'Extra distance')} ${b.extraKm} km`, money(b.kmFee))}
             {row(t('Người đặt', 'Customer'), `${b.contact.name} · ${b.contact.phone}`)}
             {row(t('Thanh toán', 'Payment'), `${l(PAYMENTS.find((p) => p.id === b.payment))} · ${b.paymentStatus === 'paid' ? t('Đã thanh toán', 'Paid') : t('Chưa thanh toán', 'Unpaid')}`)}
             {b.discount > 0 && row(t('Giảm giá', 'Discount'), '-' + money(b.discount))}

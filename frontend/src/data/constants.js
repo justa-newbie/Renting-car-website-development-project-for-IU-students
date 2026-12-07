@@ -89,6 +89,7 @@ export const DRIVER_STATUS = {
 }
 
 export const CAR_STATUS = {
+  pending: { vi: 'Chờ duyệt', en: 'Pending approval', tone: 'info' },
   active: { vi: 'Hoạt động', en: 'Active', tone: 'success' },
   maintenance: { vi: 'Bảo dưỡng', en: 'Maintenance', tone: 'warning' },
 }
