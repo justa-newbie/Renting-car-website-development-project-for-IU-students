@@ -25,9 +25,13 @@ export default function Booking() {
   const { t, l, lang } = useI18n()
   const toast = useToast()
   const { user } = useAuth()
-  const { getCar, carState, coupons, createBooking } = useStore()
+  const { getCar, carState, coupons, createBooking, loadBusyDates } = useStore()
   const car = getCar(id)
   useDocTitle(t('Đặt xe', 'Book a car'))
+
+  useEffect(() => {
+    if (id) loadBusyDates(id)
+  }, [id, loadBusyDates])
 
   const [from, setFrom] = useState(sp.get('from') || todayISO())
   const [to, setTo] = useState(sp.get('to') || addDays(todayISO(), 2))
@@ -90,14 +94,18 @@ export default function Booking() {
     return Object.keys(e).length === 0
   }
 
-  const finish = (paid) => {
-    const b = createBooking({
-      carId: car.id, userId: user.id, from, to, withDriver: driver, driverId: null, extras,
-      couponCode: coupon?.code || '', pickup: address ? `${address}, ${pickup}` : pickup,
-      contact: { name: form.name, phone: form.phone, email: form.email, license: form.license },
-      payment, paymentStatus: paid ? 'paid' : 'unpaid', note: form.note, ...quote,
-    })
-    nav(`/booking/success/${b.code}`, { replace: true })
+  const finish = async (paid) => {
+    try {
+      const b = await createBooking({
+        carId: car.id, userId: user.id, from, to, withDriver: driver, driverId: null, extras,
+        couponCode: coupon?.code || '', pickup: address ? `${address}, ${pickup}` : pickup,
+        contact: { name: form.name, phone: form.phone, email: form.email, license: form.license },
+        payment, paymentStatus: paid ? 'paid' : 'unpaid', note: form.note, ...quote,
+      })
+      nav(`/booking/success/${b.code}`, { replace: true })
+    } catch (error) {
+      toast(error.message || t('Đặt xe thất bại', 'Booking failed'), 'error')
+    }
   }
 
   const submit = (e) => {

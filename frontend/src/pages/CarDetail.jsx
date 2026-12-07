@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { CalendarDays, Check, ChevronRight, Fuel, GitCompareArrows, Heart, IdCard, Info, Settings2, ShieldCheck, Users, Wallet } from 'lucide-react'
 import CarCard from '@/components/CarCard'
@@ -23,8 +23,12 @@ export default function CarDetail() {
   const { t, l, lang } = useI18n()
   const toast = useToast()
   const { user } = useAuth()
-  const { cars, getCar, carState, busyRanges, ratingOf, reviews, addReview, favorites, toggleFav, compare, toggleCompare } = useStore()
+  const { cars, getCar, carState, busyRanges, loadBusyDates, ratingOf, reviews, addReview, favorites, toggleFav, compare, toggleCompare } = useStore()
   const car = getCar(id)
+
+  useEffect(() => {
+    if (id) loadBusyDates(id)
+  }, [id, loadBusyDates])
 
   const [from, setFrom] = useState(sp.get('from') || todayISO())
   const [to, setTo] = useState(sp.get('to') || addDays(sp.get('from') || todayISO(), 2))

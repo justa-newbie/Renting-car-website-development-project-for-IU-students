@@ -1,63 +1,96 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react'
-import { useStore } from './StoreContext'
-import { todayISO } from '@/lib/format'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { authApi } from '@/services/api'
 
 const Ctx = createContext(null)
 export const useAuth = () => useContext(Ctx)
 
 export function AuthProvider({ children }) {
-  const { users, saveUser } = useStore()
-  const [uid, setUid] = useState(() => {
-    try {
-      return localStorage.getItem('rc_uid')
-    } catch {
-      return null
-    }
-  })
-  const user = users.find((u) => u.id === uid) || null
+  const [user, setUser] = useState(null)
+  const [loading, setLoading] = useState(true)
 
-  const remember = (id) => {
-    setUid(id)
-    try {
-      id ? localStorage.setItem('rc_uid', id) : localStorage.removeItem('rc_uid')
-    } catch {
-      /* bỏ qua */
+  useEffect(() => {
+    let active = true
+    authApi
+      .me()
+      .then((u) => {
+        if (active) setUser(u)
+      })
+      .catch(() => {
+        if (active) setUser(null)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
     }
-  }
+  }, [])
 
-  // Trả về { ok, user } hoặc { ok:false, error: 'invalid' | 'blocked' }
-  const login = useCallback(
-    (email, password) => {
-      const u = users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase() && x.password === password)
-      if (!u) return { ok: false, error: 'invalid' }
-      if (u.blocked) return { ok: false, error: 'blocked' }
-      remember(u.id)
+  const login = useCallback(async (email, password) => {
+    try {
+      const u = await authApi.login(email.trim(), password)
+      setUser(u)
       return { ok: true, user: u }
-    },
-    [users],
-  )
-
-  const register = useCallback(
-    ({ name, email, phone, password }) => {
-      if (users.some((x) => x.email.toLowerCase() === email.trim().toLowerCase())) return { ok: false, error: 'exists' }
-      const u = {
-        id: 'u' + Math.random().toString(36).slice(2, 8),
-        name: name.trim(), email: email.trim(), phone: phone.trim(), password,
-        role: 'user', blocked: false, license: '', createdAt: todayISO(),
+    } catch (err) {
+      if (err.status === 403 || err.code === 'ACCOUNT_BLOCKED') {
+        return { ok: false, error: 'blocked', message: err.message }
       }
-      saveUser(u)
-      remember(u.id)
-      return { ok: true, user: u }
-    },
-    [users, saveUser],
-  )
+      if (err.status === 429) {
+        return { ok: false, error: 'rate_limited', message: err.message }
+      }
+      return { ok: false, error: 'invalid', message: err.message }
+    }
+  }, [])
 
-  const logout = useCallback(() => remember(null), [])
-  const updateProfile = useCallback((p) => user && saveUser({ id: user.id, ...p }), [user, saveUser])
+  const register = useCallback(async ({ name, email, phone, password }) => {
+    try {
+      const u = await authApi.register({
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        password,
+      })
+      setUser(u)
+      return { ok: true, user: u }
+    } catch (err) {
+      if (err.status === 409) {
+        return { ok: false, error: 'exists', code: err.code, message: err.message }
+      }
+      return { ok: false, error: 'invalid', message: err.message }
+    }
+  }, [])
+
+  const logout = useCallback(async () => {
+    try {
+      await authApi.logout()
+    } catch {
+      /* ignore */
+    }
+    setUser(null)
+  }, [])
+
+  const updateProfile = useCallback(async (patch) => {
+    const u = await authApi.updateMe(patch)
+    setUser(u)
+    return u
+  }, [])
+
+  const changePassword = useCallback(async (oldPassword, newPassword) => {
+    await authApi.changePassword(oldPassword, newPassword)
+  }, [])
 
   const value = useMemo(
-    () => ({ user, isAdmin: user?.role === 'admin', login, register, logout, updateProfile }),
-    [user, login, register, logout, updateProfile],
+    () => ({
+      user,
+      loading,
+      isAdmin: user?.role === 'admin',
+      login,
+      register,
+      logout,
+      updateProfile,
+      changePassword,
+    }),
+    [user, loading, login, register, logout, updateProfile, changePassword],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

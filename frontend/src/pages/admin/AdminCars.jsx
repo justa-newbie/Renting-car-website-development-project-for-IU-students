@@ -50,7 +50,7 @@ export default function AdminCars() {
   const set = (patch) => setEdit((s) => ({ ...s, ...patch }))
   const setSeats = (seats) => set({ seats, type: typeFor(seats), driverOnly: seats >= 16, driverFee: seats >= 16 ? 0 : edit.driverFee || 400000, deposit: seats >= 16 ? 0 : edit.deposit || 3000000, kmLimit: seats >= 16 ? 0 : edit.kmLimit || 300 })
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
     const x = {}
     if (!edit.model.trim()) x.model = t('Nhập tên mẫu xe', 'Enter the model')
@@ -59,9 +59,13 @@ export default function AdminCars() {
     if (!edit.plate.trim()) x.plate = t('Nhập biển số', 'Enter the plate')
     setErrors(x)
     if (Object.keys(x).length) return
-    saveCar({ ...edit, year: +edit.year, pricePerDay: +edit.pricePerDay, driverFee: +edit.driverFee, deposit: +edit.deposit, kmLimit: +edit.kmLimit, createdAt: edit.createdAt || todayISO() })
-    toast(edit.id ? t('Đã cập nhật xe', 'Car updated') : t('Đã thêm xe mới', 'Car added'))
-    setEdit(null)
+    try {
+      await saveCar({ ...edit, year: +edit.year, pricePerDay: +edit.pricePerDay, driverFee: +edit.driverFee, deposit: +edit.deposit, kmLimit: +edit.kmLimit, createdAt: edit.createdAt || todayISO() })
+      toast(edit.id ? t('Đã cập nhật xe', 'Car updated') : t('Đã thêm xe mới', 'Car added'))
+      setEdit(null)
+    } catch (error) {
+      toast(error.message || t('Lưu xe thất bại', 'Failed to save car'), 'error')
+    }
   }
 
   const tryDelete = (c) => {
@@ -163,7 +167,14 @@ export default function AdminCars() {
         )}
       </Modal>
 
-      <Confirm open={!!del} onClose={() => setDel(null)} onConfirm={() => { deleteCar(del.id); toast(t('Đã xóa xe', 'Car deleted'), 'info') }}
+      <Confirm open={!!del} onClose={() => setDel(null)} onConfirm={async () => {
+        try {
+          await deleteCar(del.id)
+          toast(t('Đã xóa xe', 'Car deleted'), 'info')
+        } catch (error) {
+          toast(error.message || t('Không thể xóa xe', 'Cannot delete car'), 'error')
+        }
+      }}
         title={t('Xóa xe này?', 'Delete this car?')} text={del ? `${del.brand} ${del.model} (${del.plate}) ${t('sẽ bị xóa vĩnh viễn.', 'will be permanently deleted.')}` : ''}
         confirmLabel={t('Xóa', 'Delete')} cancelLabel={t('Hủy', 'Cancel')} />
     </div>

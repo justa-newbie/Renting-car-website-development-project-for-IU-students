@@ -82,16 +82,22 @@ export function Login() {
 
   if (user) return <Navigate to={loc.state?.from || (user.role === 'admin' ? '/admin' : '/')} replace />
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
     const x = {}
     if (!/^\S+@\S+\.\S+$/.test(f.email)) x.email = t('Email chưa hợp lệ', 'Invalid email')
     if (!f.password) x.password = t('Nhập mật khẩu', 'Enter your password')
     setErr(x)
     if (Object.keys(x).length) return
-    const r = login(f.email, f.password)
+    const r = await login(f.email, f.password)
     if (!r.ok) {
-      setErr({ password: r.error === 'blocked' ? t('Tài khoản đã bị khóa. Liên hệ hỗ trợ.', 'Account is blocked. Contact support.') : t('Email hoặc mật khẩu không đúng', 'Wrong email or password') })
+      const msg =
+        r.error === 'blocked'
+          ? t('Tài khoản đã bị khóa. Liên hệ hỗ trợ.', 'Account is blocked. Contact support.')
+          : r.error === 'rate_limited'
+            ? t('Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau.', 'Too many failed attempts. Try again later.')
+            : t('Email hoặc mật khẩu không đúng', 'Wrong email or password')
+      setErr({ password: msg })
       return
     }
     toast(t(`Xin chào, ${r.user.name}!`, `Welcome, ${r.user.name}!`))
@@ -129,7 +135,7 @@ export function Register() {
   if (user) return <Navigate to="/" replace />
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }))
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
     const x = {}
     if (f.name.trim().length < 2) x.name = t('Nhập họ tên', 'Enter your name')
@@ -139,8 +145,8 @@ export function Register() {
     if (f.confirm !== f.password) x.confirm = t('Mật khẩu nhập lại không khớp', 'Passwords do not match')
     setErr(x)
     if (Object.keys(x).length) return
-    const r = register(f)
-    if (!r.ok) return setErr({ email: t('Email này đã được đăng ký', 'This email is already registered') })
+    const r = await register(f)
+    if (!r.ok) return setErr({ email: r.message || t('Email hoặc số điện thoại đã được đăng ký', 'This email or phone is already registered') })
     toast(t('Tạo tài khoản thành công!', 'Account created!'))
     nav('/', { replace: true })
   }
