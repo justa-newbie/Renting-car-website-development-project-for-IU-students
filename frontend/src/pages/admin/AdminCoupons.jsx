@@ -31,6 +31,9 @@ export default function AdminCoupons() {
     else if (coupons.some((c) => c.code === code && c.id !== edit.id)) x.code = t('Mã đã tồn tại', 'Code already exists')
     if (!(+edit.value > 0)) x.value = t('Giá trị phải lớn hơn 0', 'Must be greater than 0')
     if (edit.type === 'percent' && +edit.value > 100) x.value = t('Tối đa 100%', 'Max 100%')
+    if (edit.type === 'percent' && +edit.maxDiscount < 0) x.maxDiscount = t('Không được âm', 'Cannot be negative')
+    if (+edit.minTotal < 0) x.minTotal = t('Không được âm', 'Cannot be negative')
+    if (+edit.usageLimit < 0) x.usageLimit = t('Không được âm', 'Cannot be negative')
     if (!edit.expiresAt) x.expiresAt = t('Chọn ngày hết hạn', 'Pick an expiry date')
     setErr(x)
     if (Object.keys(x).length) return
@@ -68,11 +71,11 @@ export default function AdminCoupons() {
           <form id="coupon-form" onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
             <Input label={t('Mã', 'Code')} value={edit.code} onChange={(e) => setEdit({ ...edit, code: e.target.value.toUpperCase() })} error={err.code} className="uppercase" />
             <Select label={t('Loại giảm', 'Type')} value={edit.type} onChange={(e) => setEdit({ ...edit, type: e.target.value })}><option value="percent">{t('Phần trăm (%)', 'Percent (%)')}</option><option value="fixed">{t('Số tiền cố định (đ)', 'Fixed amount (VND)')}</option></Select>
-            <Input label={edit.type === 'percent' ? t('Giảm (%)', 'Discount (%)') : t('Giảm (đ)', 'Discount (VND)')} type="number" value={edit.value} onChange={(e) => setEdit({ ...edit, value: e.target.value })} error={err.value} />
-            {edit.type === 'percent' && <Input label={t('Giảm tối đa (đ)', 'Max discount (VND)')} type="number" step="10000" value={edit.maxDiscount} onChange={(e) => setEdit({ ...edit, maxDiscount: e.target.value })} />}
-            <Input label={t('Đơn tối thiểu (đ)', 'Minimum order (VND)')} type="number" step="50000" value={edit.minTotal} onChange={(e) => setEdit({ ...edit, minTotal: e.target.value })} />
+            <Input label={edit.type === 'percent' ? t('Giảm (%)', 'Discount (%)') : t('Giảm (đ)', 'Discount (VND)')} type="number" min="1" value={edit.value} onChange={(e) => setEdit({ ...edit, value: e.target.value })} error={err.value} />
+            {edit.type === 'percent' && <Input label={t('Giảm tối đa (đ)', 'Max discount (VND)')} type="number" min="0" step="10000" value={edit.maxDiscount} onChange={(e) => setEdit({ ...edit, maxDiscount: e.target.value })} error={err.maxDiscount} />}
+            <Input label={t('Đơn tối thiểu (đ)', 'Minimum order (VND)')} type="number" min="0" step="50000" value={edit.minTotal} onChange={(e) => setEdit({ ...edit, minTotal: e.target.value })} error={err.minTotal} />
             <Input label={t('Ngày hết hạn', 'Expiry date')} type="date" value={edit.expiresAt} onChange={(e) => setEdit({ ...edit, expiresAt: e.target.value })} error={err.expiresAt} />
-            <Input label={t('Số lượt dùng tối đa (0 = không giới hạn)', 'Usage limit (0 = unlimited)')} type="number" value={edit.usageLimit} onChange={(e) => setEdit({ ...edit, usageLimit: e.target.value })} />
+            <Input label={t('Số lượt dùng tối đa (0 = không giới hạn)', 'Usage limit (0 = unlimited)')} type="number" min="0" value={edit.usageLimit} onChange={(e) => setEdit({ ...edit, usageLimit: e.target.value })} error={err.usageLimit} />
             <div className="flex items-end pb-2"><Switch checked={edit.active} onChange={(v) => setEdit({ ...edit, active: v })} label={t('Đang hoạt động', 'Active')} /></div>
             <Input wrapClass="sm:col-span-2" label={t('Mô tả (tiếng Việt)', 'Description (Vietnamese)')} value={edit.descVi} onChange={(e) => setEdit({ ...edit, descVi: e.target.value })} />
             <Input wrapClass="sm:col-span-2" label={t('Mô tả (tiếng Anh)', 'Description (English)')} value={edit.descEn} onChange={(e) => setEdit({ ...edit, descEn: e.target.value })} />

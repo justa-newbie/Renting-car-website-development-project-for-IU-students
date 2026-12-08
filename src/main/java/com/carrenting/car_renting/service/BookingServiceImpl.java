@@ -15,12 +15,29 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
 @Transactional(readOnly = true)
 public class BookingServiceImpl implements BookingService {
+
+    private static final Set<String> ALLOWED_BOOKING_STATUSES = Set.of(
+            "PENDING", "CONFIRMED", "ONGOING", "COMPLETED", "CANCELLED"
+    );
+
+    private static final Map<String, BigDecimal> EXTRA_PRICES = Map.of(
+            "insurance", BigDecimal.valueOf(80_000),
+            "roadside", BigDecimal.valueOf(40_000),
+            "childseat", BigDecimal.valueOf(50_000),
+            "wifi", BigDecimal.valueOf(40_000)
+    );
 
     private final BookingDao bookingDao;
     private final renterdao renterDao;
@@ -74,8 +91,11 @@ public class BookingServiceImpl implements BookingService {
         if (bookingRequest.getStartDate() == null || bookingRequest.getEndDate() == null) {
             throw new IllegalArgumentException("Start date and end date are required.");
         }
-        if (bookingRequest.getEndDate().isBefore(bookingRequest.getStartDate())) {
-            throw new IllegalArgumentException("End date must be on or after start date.");
+        if (bookingRequest.getStartDate().isBefore(LocalDate.now())) {
+            throw new IllegalArgumentException("Start date cannot be in the past.");
+        }
+        if (!bookingRequest.getEndDate().isAfter(bookingRequest.getStartDate())) {
+            throw new IllegalArgumentException("Return date must be after start date.");
         }
 
         renter foundRenter = renterDao.findById(renterId)
@@ -90,12 +110,19 @@ public class BookingServiceImpl implements BookingService {
             throw new IllegalArgumentException("Car is already booked for the selected dates.");
         }
 
-        long days = ChronoUnit.DAYS.between(bookingRequest.getStartDate(), bookingRequest.getEndDate()) + 1;
+        long days = ChronoUnit.DAYS.between(bookingRequest.getStartDate(), bookingRequest.getEndDate());
         BigDecimal basePrice = foundCar.getPricePerDay().multiply(BigDecimal.valueOf(days));
-        BigDecimal driverCost = (bookingRequest.isWithDriver() && foundCar.getDriverFee() != null)
+        BigDecimal driverCost = (bookingRequest.isWithDriver() && !foundCar.isDriverOnly() && foundCar.getDriverFee() != null)
                 ? foundCar.getDriverFee().multiply(BigDecimal.valueOf(days))
                 : BigDecimal.ZERO;
-        BigDecimal totalPrice = basePrice.add(driverCost);
+
+        List<String> validExtras = parseAndValidateExtras(bookingRequest.getExtras());
+        BigDecimal extrasPerDay = validExtras.stream()
+                .map(EXTRA_PRICES::get)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal extrasCost = extrasPerDay.multiply(BigDecimal.valueOf(days));
+
+        BigDecimal totalPrice = basePrice.add(driverCost).add(extrasCost);
 
         BigDecimal discountAmount = BigDecimal.ZERO;
         Discount appliedDiscount = null;
@@ -122,6 +149,12 @@ public class BookingServiceImpl implements BookingService {
             booking.setPaymentMethod(bookingRequest.getPaymentMethod());
         }
         booking.setNote(bookingRequest.getNote());
+        booking.setExtras(validExtras.isEmpty() ? null : String.join(",", validExtras));
+        booking.setContactName(firstNonBlank(bookingRequest.getContactName(), foundRenter.getFullName()));
+        booking.setContactPhone(firstNonBlank(bookingRequest.getContactPhone(), foundRenter.getPhoneNumber()));
+        booking.setContactEmail(firstNonBlank(bookingRequest.getContactEmail(), foundRenter.getEmail()));
+        String renterLicense = foundRenter.getDriverLicense() != null ? foundRenter.getDriverLicense().getLicenseNumber() : "";
+        booking.setContactLicense(firstNonBlank(bookingRequest.getContactLicense(), renterLicense));
         booking.setStatus("PENDING");
 
         return bookingDao.save(booking);
@@ -130,8 +163,15 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public Booking updateBookingStatus(Integer id, String status) {
+        if (status == null || status.isBlank()) {
+            throw new IllegalArgumentException("Booking status is required.");
+        }
+        String normalized = status.trim().toUpperCase();
+        if (!ALLOWED_BOOKING_STATUSES.contains(normalized)) {
+            throw new IllegalArgumentException("Invalid booking status: " + status);
+        }
         Booking booking = getBookingById(id);
-        booking.setStatus(status);
+        booking.setStatus(normalized);
         return bookingDao.save(booking);
     }
 
@@ -157,5 +197,30 @@ public class BookingServiceImpl implements BookingService {
             throw new ResourceNotFoundException("Booking", "id", id);
         }
         bookingDao.deleteById(id);
+    }
+
+    private List<String> parseAndValidateExtras(String rawExtras) {
+        if (rawExtras == null || rawExtras.isBlank()) {
+            return List.of();
+        }
+        Set<String> unique = new LinkedHashSet<>();
+        for (String part : rawExtras.split(",")) {
+            String key = part.trim().toLowerCase();
+            if (key.isEmpty()) {
+                continue;
+            }
+            if (!EXTRA_PRICES.containsKey(key)) {
+                throw new IllegalArgumentException("Invalid extra service: " + part.trim());
+            }
+            unique.add(key);
+        }
+        return new ArrayList<>(unique);
+    }
+
+    private String firstNonBlank(String primary, String fallback) {
+        if (primary != null && !primary.isBlank()) {
+            return primary.trim();
+        }
+        return fallback != null ? fallback : "";
     }
 }

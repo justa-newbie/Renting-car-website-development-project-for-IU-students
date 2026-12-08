@@ -8,6 +8,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+
 @Service
 @Transactional(readOnly = true)
 public class CarServiceImpl implements CarService {
@@ -47,6 +49,7 @@ public class CarServiceImpl implements CarService {
     @Override
     @Transactional
     public Car createCar(Car car) {
+        validateCarPricing(car);
         if (carDao.existsByPlate(car.getPlate())) {
             throw new IllegalArgumentException("Plate number already exists: " + car.getPlate());
         }
@@ -56,6 +59,7 @@ public class CarServiceImpl implements CarService {
     @Override
     @Transactional
     public Car updateCar(Integer id, Car updated) {
+        validateCarPricing(updated);
         Car existing = getCarById(id);
         existing.setBrand(updated.getBrand());
         existing.setModel(updated.getModel());
@@ -85,5 +89,20 @@ public class CarServiceImpl implements CarService {
             throw new ResourceNotFoundException("Car", "id", id);
         }
         carDao.deleteById(id);
+    }
+
+    private void validateCarPricing(Car car) {
+        if (car.getPricePerDay() == null || car.getPricePerDay().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Price per day must be greater than 0.");
+        }
+        if (car.getDriverFee() != null && car.getDriverFee().compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Driver fee cannot be negative.");
+        }
+        if (car.getDeposit() != null && car.getDeposit().compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Deposit cannot be negative.");
+        }
+        if (car.getKmLimit() != null && car.getKmLimit() < 0) {
+            throw new IllegalArgumentException("Km limit cannot be negative.");
+        }
     }
 }

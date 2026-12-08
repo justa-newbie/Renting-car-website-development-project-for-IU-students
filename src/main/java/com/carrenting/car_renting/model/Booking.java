@@ -62,6 +62,21 @@ public class Booking {
     @Column(length = 500)
     private String note;
 
+    @Column(length = 255)
+    private String extras;
+
+    @Column(name = "contact_name", length = 120)
+    private String contactName;
+
+    @Column(name = "contact_phone", length = 30)
+    private String contactPhone;
+
+    @Column(name = "contact_email", length = 120)
+    private String contactEmail;
+
+    @Column(name = "contact_license", length = 40)
+    private String contactLicense;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
@@ -126,6 +141,21 @@ public class Booking {
 
     public String getNote() { return note; }
     public void setNote(String note) { this.note = note; }
+
+    public String getExtras() { return extras; }
+    public void setExtras(String extras) { this.extras = extras; }
+
+    public String getContactName() { return contactName; }
+    public void setContactName(String contactName) { this.contactName = contactName; }
+
+    public String getContactPhone() { return contactPhone; }
+    public void setContactPhone(String contactPhone) { this.contactPhone = contactPhone; }
+
+    public String getContactEmail() { return contactEmail; }
+    public void setContactEmail(String contactEmail) { this.contactEmail = contactEmail; }
+
+    public String getContactLicense() { return contactLicense; }
+    public void setContactLicense(String contactLicense) { this.contactLicense = contactLicense; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

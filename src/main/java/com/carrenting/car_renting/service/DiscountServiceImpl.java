@@ -73,6 +73,7 @@ public class DiscountServiceImpl implements DiscountService {
     @Override
     @Transactional
     public Discount createDiscount(Discount discount) {
+        validateDiscountInput(discount);
         if (discountDao.existsByCodeIgnoreCase(discount.getCode())) {
             throw new IllegalArgumentException("Discount code already exists: " + discount.getCode());
         }
@@ -83,6 +84,7 @@ public class DiscountServiceImpl implements DiscountService {
     @Override
     @Transactional
     public Discount updateDiscount(Integer id, Discount updated) {
+        validateDiscountInput(updated);
         Discount existing = getDiscountById(id);
         existing.setCode(updated.getCode().toUpperCase());
         existing.setType(updated.getType());
@@ -118,6 +120,25 @@ public class DiscountServiceImpl implements DiscountService {
         }
         if (discount.getMinTotal() != null && subtotal.compareTo(discount.getMinTotal()) < 0) {
             throw new IllegalArgumentException("Order subtotal does not meet minimum requirement for code: " + discount.getCode());
+        }
+    }
+
+    private void validateDiscountInput(Discount discount) {
+        if (discount.getValue() == null || discount.getValue().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Discount value must be greater than 0.");
+        }
+        if ("PERCENT".equalsIgnoreCase(discount.getType())
+                && discount.getValue().compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw new IllegalArgumentException("Percentage discount cannot exceed 100.");
+        }
+        if (discount.getMaxDiscount() != null && discount.getMaxDiscount().compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Max discount cannot be negative.");
+        }
+        if (discount.getMinTotal() != null && discount.getMinTotal().compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Minimum order total cannot be negative.");
+        }
+        if (discount.getUsageLimit() != null && discount.getUsageLimit() < 0) {
+            throw new IllegalArgumentException("Usage limit cannot be negative.");
         }
     }
 }

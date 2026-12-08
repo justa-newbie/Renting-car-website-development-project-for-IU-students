@@ -87,8 +87,9 @@ export default function Booking() {
     if (!/^(0|\+84)\d{9,10}$/.test(form.phone.replace(/\s/g, ''))) e.phone = t('Số điện thoại chưa hợp lệ', 'Invalid phone number')
     if (!/^\S+@\S+\.\S+$/.test(form.email)) e.email = t('Email chưa hợp lệ', 'Invalid email')
     if (!driver && !/^\d{9,12}$/.test(form.license.replace(/\s/g, ''))) e.license = t('Nhập số GPLX (9-12 số)', 'Enter licence number (9-12 digits)')
-    if (to <= from) e.date = t('Ngày trả phải sau ngày nhận', 'Return date must be after pickup')
-    if (state !== 'available') e.date = t('Xe không còn trống trong khoảng ngày này', 'Car not available for these dates')
+    if (!from || from < todayISO()) e.date = t('Ngày nhận xe không được ở trong quá khứ', 'Pickup date cannot be in the past')
+    else if (!to || to <= from) e.date = t('Ngày trả phải sau ngày nhận', 'Return date must be after pickup')
+    else if (state !== 'available') e.date = t('Xe không còn trống trong khoảng ngày này', 'Car not available for these dates')
     if (!agree) e.agree = t('Bạn cần đồng ý điều khoản', 'You must accept the terms')
     setErrors(e)
     return Object.keys(e).length === 0
