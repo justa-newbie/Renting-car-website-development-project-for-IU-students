@@ -63,6 +63,8 @@ export default function AdminCars({ ownerId }) {
     if (!edit.model.trim()) x.model = t('Nhập tên mẫu xe', 'Enter the model')
     if (!(edit.year >= 2000 && edit.year <= new Date().getFullYear() + 1)) x.year = t('Năm không hợp lệ', 'Invalid year')
     if (!(edit.pricePerDay >= 100000)) x.price = t('Giá tối thiểu 100.000đ', 'Minimum 100,000đ')
+    if (!edit.driverOnly && +edit.driverFee < 0) x.driverFee = t('Phí tài xế không được âm', 'Driver fee cannot be negative')
+    if (!edit.driverOnly && +edit.deposit < 0) x.deposit = t('Tiền cọc không được âm', 'Deposit cannot be negative')
     if (!(edit.kmLimit >= 0)) x.kmLimit = t('Nhập số từ 0 trở lên', 'Enter 0 or more')
     if (+edit.kmLimit > 0 && !(edit.pricePerKm >= 1000)) x.priceKm = t('Giá tối thiểu 1.000đ/km', 'Minimum 1,000đ/km')
     if (!edit.plate.trim()) x.plate = t('Nhập biển số', 'Enter the plate')
@@ -142,12 +144,12 @@ export default function AdminCars({ ownerId }) {
               <Select label={t('Thành phố', 'City')} value={edit.city} onChange={(e) => set({ city: e.target.value })}>{CITIES.map((c) => <option key={c}>{c}</option>)}</Select>
               <Select label={t('Nhiên liệu', 'Fuel')} value={edit.fuel} onChange={(e) => set({ fuel: e.target.value })}>{Object.entries(FUELS).map(([k, v]) => <option key={k} value={k}>{l(v)}</option>)}</Select>
               <Select label={t('Hộp số', 'Transmission')} value={edit.transmission} onChange={(e) => set({ transmission: e.target.value })}>{Object.entries(TRANSMISSIONS).map(([k, v]) => <option key={k} value={k}>{l(v)}</option>)}</Select>
-              <Input label={t('Giá thuê / ngày (đ)', 'Price / day (VND)')} type="number" step="10000" value={edit.pricePerDay} onChange={(e) => set({ pricePerDay: e.target.value })} error={errors.price} />
+              <Input label={t('Giá thuê / ngày (đ)', 'Price / day (VND)')} type="number" min="100000" step="10000" value={edit.pricePerDay} onChange={(e) => set({ pricePerDay: e.target.value })} error={errors.price} />
               <Input label={t('Biển số', 'Plate')} value={edit.plate} onChange={(e) => set({ plate: e.target.value })} error={errors.plate} placeholder="30A-123.45" />
-              {!edit.driverOnly && <Input label={t('Phí tài xế / ngày (đ)', 'Driver fee / day')} type="number" step="10000" value={edit.driverFee} onChange={(e) => set({ driverFee: e.target.value })} />}
-              {!edit.driverOnly && <Input label={t('Tiền cọc (đ)', 'Deposit')} type="number" step="100000" value={edit.deposit} onChange={(e) => set({ deposit: e.target.value })} />}
+              {!edit.driverOnly && <Input label={t('Phí tài xế / ngày (đ)', 'Driver fee / day')} type="number" min="0" step="10000" value={edit.driverFee} onChange={(e) => set({ driverFee: e.target.value })} error={errors.driverFee} />}
+              {!edit.driverOnly && <Input label={t('Tiền cọc (đ)', 'Deposit')} type="number" min="0" step="100000" value={edit.deposit} onChange={(e) => set({ deposit: e.target.value })} error={errors.deposit} />}
               <Input label={t('Km gồm trong giá / ngày (0 = không giới hạn)', 'Included km / day (0 = unlimited)')} type="number" min="0" value={edit.kmLimit} onChange={(e) => set({ kmLimit: e.target.value })} error={errors.kmLimit} />
-              <Input label={t('Giá mỗi km vượt (đ)', 'Price per extra km (VND)')} type="number" step="500" value={edit.pricePerKm} onChange={(e) => set({ pricePerKm: e.target.value })} error={errors.priceKm} />
+              <Input label={t('Giá mỗi km vượt (đ)', 'Price per extra km (VND)')} type="number" min="0" step="500" value={edit.pricePerKm} onChange={(e) => set({ pricePerKm: e.target.value })} error={errors.priceKm} />
               <Input wrapClass="sm:col-span-2" label={t('Ảnh xe (đường dẫn hoặc URL, để trống dùng hình vẽ)', 'Photo (path or URL, empty uses illustration)')} value={edit.image || ''} onChange={(e) => set({ image: e.target.value })} placeholder="/cars/c1.jpg" />
               {!(ownerId && (!edit.id || edit.status === 'pending')) && <Select label={t('Trạng thái', 'Status')} value={edit.status} onChange={(e) => set({ status: e.target.value })}>{Object.entries(CAR_STATUS).filter(([k]) => !ownerId || k !== 'pending').map(([k, v]) => <option key={k} value={k}>{l(v)}</option>)}</Select>}
             </div>

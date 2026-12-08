@@ -17,12 +17,16 @@ import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/bookings")
 public class bookingcontroller {
+
+    private static final Set<String> ALLOWED_PAYMENT_STATUSES = Set.of("UNPAID", "PAID", "REFUNDED");
 
     private final bookingservice bookingService;
     private final bookingdao bookingDao;
@@ -91,6 +95,15 @@ public class bookingcontroller {
             bookingReq.setPaymentMethod(payMethod.trim().toUpperCase());
         }
         bookingReq.setNote(req.note);
+        if (req.extras != null && !req.extras.isEmpty()) {
+            bookingReq.setExtras(String.join(",", req.extras));
+        }
+        if (req.contact != null) {
+            bookingReq.setContactName(req.contact.name);
+            bookingReq.setContactPhone(req.contact.phone);
+            bookingReq.setContactEmail(req.contact.email);
+            bookingReq.setContactLicense(req.contact.license);
+        }
 
         String discountCode = req.couponCode != null ? req.couponCode : req.discountCode;
         booking created = bookingService.createBooking(userId, req.carId, bookingReq, discountCode);
@@ -113,11 +126,19 @@ public class bookingcontroller {
             return ResponseEntity.badRequest().body(Map.of("message", "status is required."));
         }
         String normalized = rawStatus.trim().toUpperCase();
+        String rawPayStatus = body != null ? body.get("paymentStatus") : null;
+        String normalizedPayStatus = null;
+        if (rawPayStatus != null && !rawPayStatus.isBlank()) {
+            normalizedPayStatus = rawPayStatus.trim().toUpperCase();
+            if (!ALLOWED_PAYMENT_STATUSES.contains(normalizedPayStatus)) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Invalid paymentStatus: " + rawPayStatus));
+            }
+        }
+
         booking updated = bookingService.updateBookingStatus(id, normalized);
 
-        String rawPayStatus = body != null ? body.get("paymentStatus") : null;
-        if (rawPayStatus != null && !rawPayStatus.isBlank()) {
-            updated.setPaymentStatus(rawPayStatus.trim().toUpperCase());
+        if (normalizedPayStatus != null) {
+            updated.setPaymentStatus(normalizedPayStatus);
             updated = bookingDao.save(updated);
         } else if ("COMPLETED".equals(normalized) && !"PAID".equalsIgnoreCase(updated.getPaymentStatus())) {
             updated.setPaymentStatus("PAID");
@@ -178,6 +199,8 @@ public class bookingcontroller {
         public String paymentMethod;
         public String paymentStatus;
         public String note;
+        public List<String> extras;
+        public contactinfo contact;
     }
 
     public static class bookingresponse {
@@ -194,6 +217,7 @@ public class bookingcontroller {
         public String paymentStatus;
         public String status;
         public String note;
+        public List<String> extras;
         public long days;
         public BigDecimal subtotal;
         public BigDecimal discount;
@@ -217,6 +241,9 @@ public class bookingcontroller {
             r.paymentStatus = b.getPaymentStatus() != null ? b.getPaymentStatus().toLowerCase() : "unpaid";
             r.status = b.getStatus() != null ? b.getStatus().toLowerCase() : "pending";
             r.note = b.getNote() != null ? b.getNote() : "";
+            r.extras = (b.getExtras() != null && !b.getExtras().isBlank())
+                    ? Arrays.stream(b.getExtras().split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList()
+                    : List.of();
             if (b.getStartDate() != null && b.getEndDate() != null) {
                 r.days = Math.max(1, ChronoUnit.DAYS.between(b.getStartDate(), b.getEndDate()));
             } else {
@@ -232,13 +259,16 @@ public class bookingcontroller {
 
             renter ren = b.getRenter();
             contactinfo c = new contactinfo();
-            if (ren != null) {
-                c.name = ren.getFullName();
-                c.phone = ren.getPhoneNumber();
-                c.email = ren.getEmail();
-                driverlicense dl = ren.getDriverLicense();
-                c.license = dl != null ? dl.getLicenseNumber() : "";
-            }
+            String renterName = ren != null ? ren.getFullName() : "";
+            String renterPhone = ren != null ? ren.getPhoneNumber() : "";
+            String renterEmail = ren != null ? ren.getEmail() : "";
+            driverlicense dl = ren != null ? ren.getDriverLicense() : null;
+            String renterLicense = dl != null && dl.getLicenseNumber() != null ? dl.getLicenseNumber() : "";
+
+            c.name = (b.getContactName() != null && !b.getContactName().isBlank()) ? b.getContactName() : renterName;
+            c.phone = (b.getContactPhone() != null && !b.getContactPhone().isBlank()) ? b.getContactPhone() : renterPhone;
+            c.email = (b.getContactEmail() != null && !b.getContactEmail().isBlank()) ? b.getContactEmail() : renterEmail;
+            c.license = (b.getContactLicense() != null && !b.getContactLicense().isBlank()) ? b.getContactLicense() : renterLicense;
             r.contact = c;
             return r;
         }

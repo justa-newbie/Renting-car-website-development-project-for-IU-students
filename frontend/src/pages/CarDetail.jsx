@@ -61,6 +61,8 @@ export default function CarDetail() {
 
   const book = () => {
     if (mine) return toast(t('Đây là xe của bạn, không thể tự đặt', 'This is your own car'), 'error')
+    if (!from || from < todayISO()) return toast(t('Ngày nhận xe không được ở trong quá khứ', 'Pickup date cannot be in the past'), 'error')
+    if (!to || to <= from) return toast(t('Ngày trả phải sau ngày nhận', 'Return date must be after pickup'), 'error')
     if (st.state !== 'available') return toast(t('Xe không còn trống trong khoảng ngày này', 'This car is not available for these dates'), 'error')
     nav(`/booking/${car.id}?from=${from}&to=${to}${withDriver ? '&driver=1' : ''}`)
   }

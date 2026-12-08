@@ -26,9 +26,9 @@ public interface bookingdao extends JpaRepository<booking, Integer> {
     @Query("""
             SELECT COUNT(b) > 0 FROM booking b
             WHERE b.car.carId = :carId
-              AND b.status <> 'CANCELLED'
-              AND b.startDate <= :endDate
-              AND b.endDate >= :startDate
+              AND b.status IN ('PENDING', 'CONFIRMED', 'ONGOING')
+              AND b.startDate < :endDate
+              AND b.endDate > :startDate
             """)
     boolean existsOverlappingBooking(
             @Param("carId") Integer carId,
