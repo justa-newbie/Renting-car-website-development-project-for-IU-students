@@ -16,9 +16,10 @@ public class car {
     @Column(name = "car_id")
     private Integer carId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "owner_id", nullable = false)
-    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler",
+    // owner_id is nullable in the schema (unassigned / standalone cars)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_id")
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "passwordHash",
             "email", "phoneNumber", "role", "active", "emailVerified", "lastLogin", "createdAt", "updatedAt"})
     private owner owner;
 
@@ -69,7 +70,6 @@ public class car {
         this.updatedAt = LocalDateTime.now();
     }
 
-    // Getters and Setters
     public Integer getCarId() { return carId; }
     public void setCarId(Integer carId) { this.carId = carId; }
 

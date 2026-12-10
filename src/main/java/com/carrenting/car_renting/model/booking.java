@@ -18,7 +18,7 @@ public class booking {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "renter_id", nullable = false)
-    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "driverLicense",
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "driverLicense", "passwordHash",
             "email", "phoneNumber", "role", "active", "emailVerified", "lastLogin", "createdAt", "updatedAt"})
     private renter renter;
 
@@ -32,14 +32,15 @@ public class booking {
     @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private discount discount;
 
-    // SQL: ENUM('TRAVEL','WEDDING','BUSINESS','OTHER') -> mapped as String
+    @Column(name = "driver_id")
+    private Integer driverId;
+
     @Column(name = "purpose", nullable = false, length = 20)
     private String purpose;
 
     @Column(name = "purpose_note", length = 255)
     private String purposeNote;
 
-    // SQL: ENUM('PER_KM','PER_DAY','HYBRID_DAY_AND_KM') -> mapped as String
     @Column(name = "pricing_mode", nullable = false, length = 30)
     private String pricingMode;
 
@@ -52,14 +53,26 @@ public class booking {
     @Column(name = "estimated_km", precision = 10, scale = 2)
     private BigDecimal estimatedKm;
 
+    @Column(name = "km_included", precision = 10, scale = 2)
+    private BigDecimal kmIncluded;
+
+    @Column(name = "price_per_km", precision = 10, scale = 2)
+    private BigDecimal pricePerKm;
+
     @Column(name = "actual_km", precision = 10, scale = 2)
     private BigDecimal actualKm;
+
+    @Column(name = "extra_km", nullable = false, precision = 10, scale = 2)
+    private BigDecimal extraKm = BigDecimal.ZERO;
+
+    @Column(name = "km_fee", nullable = false, precision = 12, scale = 2)
+    private BigDecimal kmFee = BigDecimal.ZERO;
 
     @Column(name = "base_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal basePrice;
 
     @Column(name = "discount_amount", nullable = false, precision = 12, scale = 2)
-    private BigDecimal discountAmount = BigDecimal.ZERO.setScale(2);
+    private BigDecimal discountAmount = BigDecimal.ZERO;
 
     @Column(name = "total_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal totalPrice;
@@ -67,7 +80,6 @@ public class booking {
     @Column(name = "terms_accepted", nullable = false)
     private boolean termsAccepted = false;
 
-    // SQL: ENUM('PENDING','CONFIRMED','ONGOING','COMPLETED','CANCELLED') DEFAULT 'PENDING'
     @Column(name = "status", nullable = false, length = 20)
     private String status = "PENDING";
 
@@ -81,9 +93,6 @@ public class booking {
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
-        if (this.status == null) {
-            this.status = "PENDING";
-        }
     }
 
     @PreUpdate
@@ -91,7 +100,6 @@ public class booking {
         this.updatedAt = LocalDateTime.now();
     }
 
-    // Getters and Setters
     public Integer getBookingId() { return bookingId; }
     public void setBookingId(Integer bookingId) { this.bookingId = bookingId; }
 
@@ -103,6 +111,9 @@ public class booking {
 
     public discount getDiscount() { return discount; }
     public void setDiscount(discount discount) { this.discount = discount; }
+
+    public Integer getDriverId() { return driverId; }
+    public void setDriverId(Integer driverId) { this.driverId = driverId; }
 
     public String getPurpose() { return purpose; }
     public void setPurpose(String purpose) { this.purpose = purpose; }
@@ -122,8 +133,20 @@ public class booking {
     public BigDecimal getEstimatedKm() { return estimatedKm; }
     public void setEstimatedKm(BigDecimal estimatedKm) { this.estimatedKm = estimatedKm; }
 
+    public BigDecimal getKmIncluded() { return kmIncluded; }
+    public void setKmIncluded(BigDecimal kmIncluded) { this.kmIncluded = kmIncluded; }
+
+    public BigDecimal getPricePerKm() { return pricePerKm; }
+    public void setPricePerKm(BigDecimal pricePerKm) { this.pricePerKm = pricePerKm; }
+
     public BigDecimal getActualKm() { return actualKm; }
     public void setActualKm(BigDecimal actualKm) { this.actualKm = actualKm; }
+
+    public BigDecimal getExtraKm() { return extraKm; }
+    public void setExtraKm(BigDecimal extraKm) { this.extraKm = extraKm; }
+
+    public BigDecimal getKmFee() { return kmFee; }
+    public void setKmFee(BigDecimal kmFee) { this.kmFee = kmFee; }
 
     public BigDecimal getBasePrice() { return basePrice; }
     public void setBasePrice(BigDecimal basePrice) { this.basePrice = basePrice; }

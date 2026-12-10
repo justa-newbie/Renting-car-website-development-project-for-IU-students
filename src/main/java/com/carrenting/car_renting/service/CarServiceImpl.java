@@ -1,80 +1,72 @@
 package com.carrenting.car_renting.service;
 
-import com.carrenting.car_renting.dao.CarDao;
+import com.carrenting.car_renting.dao.bookingdao;
+import com.carrenting.car_renting.dao.cardao;
 import com.carrenting.car_renting.exception.ResourceNotFoundException;
-import com.carrenting.car_renting.model.Car;
+import com.carrenting.car_renting.model.booking;
+import com.carrenting.car_renting.model.car;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 @Service
 @Transactional(readOnly = true)
 public class CarServiceImpl implements CarService {
 
-    private final CarDao carDao;
+    // Same statuses that block a car in bookingcontroller's overlap check; keep the two lists in sync
+    private static final List<String> BLOCKING_STATUSES = List.of("PENDING", "CONFIRMED", "ONGOING");
 
-    public CarServiceImpl(CarDao carDao) {
+    private final cardao carDao;
+    private final bookingdao bookingDao;
+
+    public CarServiceImpl(cardao carDao, bookingdao bookingDao) {
         this.carDao = carDao;
+        this.bookingDao = bookingDao;
     }
 
     @Override
-    public Page<Car> getAllCars(Pageable pageable) {
+    public Page<car> getAllCars(Pageable pageable) {
         return carDao.findAll(pageable);
     }
 
     @Override
-    public Page<Car> getCarsByStatus(String status, Pageable pageable) {
+    public Page<car> getCarsByStatus(String status, Pageable pageable) {
         return carDao.findByStatus(status, pageable);
     }
 
     @Override
-    public Page<Car> getCarsByCity(String city, Pageable pageable) {
-        return carDao.findByCityIgnoreCase(city, pageable);
-    }
-
-    @Override
-    public Page<Car> getCarsByType(String type, Pageable pageable) {
-        return carDao.findByTypeIgnoreCase(type, pageable);
-    }
-
-    @Override
-    public Car getCarById(Integer id) {
+    public car getCarById(Integer id) {
         return carDao.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Car", "id", id));
     }
 
     @Override
     @Transactional
-    public Car createCar(Car car) {
-        if (carDao.existsByPlate(car.getPlate())) {
-            throw new IllegalArgumentException("Plate number already exists: " + car.getPlate());
+    public car createCar(car newCar) {
+        if (carDao.existsByLicensePlate(newCar.getLicensePlate())) {
+            throw new IllegalArgumentException("Plate number already exists: " + newCar.getLicensePlate());
         }
-        return carDao.save(car);
+        return carDao.save(newCar);
     }
 
     @Override
     @Transactional
-    public Car updateCar(Integer id, Car updated) {
-        Car existing = getCarById(id);
+    public car updateCar(Integer id, car updated) {
+        car existing = getCarById(id);
+        existing.setLicensePlate(updated.getLicensePlate());
         existing.setBrand(updated.getBrand());
         existing.setModel(updated.getModel());
-        existing.setYear(updated.getYear());
-        existing.setSeats(updated.getSeats());
-        existing.setType(updated.getType());
-        existing.setColor(updated.getColor());
-        existing.setFuel(updated.getFuel());
-        existing.setTransmission(updated.getTransmission());
+        existing.setSeatCapacity(updated.getSeatCapacity());
+        existing.setFuelType(updated.getFuelType());
         existing.setPricePerDay(updated.getPricePerDay());
-        existing.setCity(updated.getCity());
-        existing.setPlate(updated.getPlate());
-        existing.setDriverOnly(updated.isDriverOnly());
-        existing.setDriverFee(updated.getDriverFee());
-        existing.setDeposit(updated.getDeposit());
-        existing.setKmLimit(updated.getKmLimit());
-        existing.setImage(updated.getImage());
-        existing.setStatus(updated.getStatus());
-        existing.setNew(updated.isNew());
+        existing.setPricePerKm(updated.getPricePerKm());
+        if (updated.getStatus() != null) {
+            existing.setStatus(updated.getStatus());
+        }
         return carDao.save(existing);
     }
 
@@ -85,5 +77,18 @@ public class CarServiceImpl implements CarService {
             throw new ResourceNotFoundException("Car", "id", id);
         }
         carDao.deleteById(id);
+    }
+
+    @Override
+    public List<BusyRange> getBusyRanges(Integer carId, LocalDateTime from, LocalDateTime to) {
+        if (!carDao.existsById(carId)) {
+            throw new ResourceNotFoundException("Car", "id", carId);
+        }
+        List<booking> bookings = bookingDao
+                .findByCar_CarIdAndStatusInAndEndDatetimeGreaterThanAndStartDatetimeLessThanOrderByStartDatetimeAsc(
+                        carId, BLOCKING_STATUSES, from, to);
+        return bookings.stream()
+                .map(b -> new BusyRange(b.getStartDatetime(), b.getEndDatetime()))
+                .toList();
     }
 }

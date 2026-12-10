@@ -1,5 +1,8 @@
 package com.carrenting.car_renting.controller;
 
+import com.carrenting.car_renting.exception.ResourceNotFoundException;
+import com.carrenting.car_renting.service.BookingService;
+import com.carrenting.car_renting.service.DriverService;
 import com.carrenting.car_renting.dao.bookingdao;
 import com.carrenting.car_renting.dao.cardao;
 import com.carrenting.car_renting.dao.discountdao;
@@ -24,9 +27,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @RestController
-@RequestMapping("/api/bookings")
+@RequestMapping("/api")
 public class bookingcontroller {
 
     private static final Set<String> VALID_PURPOSES = Set.of("TRAVEL", "WEDDING", "BUSINESS", "OTHER");
@@ -52,28 +57,35 @@ public class bookingcontroller {
     private static final long MINUTES_PER_DAY = 1440;
     private static final BigDecimal HUNDRED = new BigDecimal("100");
 
+    // Business code is derived, not stored: "IU" + (1000 + booking_id)
+    private static final Pattern BOOKING_CODE = Pattern.compile("[Ii][Uu]([1-9]\\d{3,8})");
+    private static final int CODE_OFFSET = 1000;
+
     private final bookingdao bookingDao;
     private final renterdao renterDao;
     private final cardao carDao;
     private final discountdao discountDao;
     private final auditlogger auditLogger;
+    private final BookingService bookingService;
 
     public bookingcontroller(
             bookingdao bookingDao,
             renterdao renterDao,
             cardao carDao,
             discountdao discountDao,
-            auditlogger auditLogger) {
+            auditlogger auditLogger,
+            BookingService bookingService) {
         this.bookingDao = bookingDao;
         this.renterDao = renterDao;
         this.carDao = carDao;
         this.discountDao = discountDao;
         this.auditLogger = auditLogger;
+        this.bookingService = bookingService;
     }
 
     // ---------------------------------------------------------------- reads
 
-    @GetMapping
+    @GetMapping("/bookings")
     public ResponseEntity<List<booking>> getAllBookings(HttpServletRequest request) {
         if (!isAdmin(request)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
@@ -81,7 +93,7 @@ public class bookingcontroller {
         return ResponseEntity.ok(bookingDao.findAllByOrderByCreatedAtDesc());
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/bookings/{id:\\d+}")
     public ResponseEntity<booking> getBookingById(@PathVariable Integer id, HttpServletRequest request) {
         booking found = bookingDao.findById(id).orElse(null);
         if (found == null) {
@@ -93,7 +105,33 @@ public class bookingcontroller {
         return ResponseEntity.ok(found);
     }
 
-    @GetMapping("/renter/{userId}")
+    @GetMapping("/bookings/me")
+    public ResponseEntity<?> getMyBookings(HttpServletRequest request) {
+        Integer userId = sessionUserId(request);
+        if (userId == null) {
+            return loginRequired();
+        }
+        return ResponseEntity.ok(bookingDao.findByRenter_UserIdOrderByCreatedAtDesc(userId));
+    }
+
+    @GetMapping("/bookings/{code:[Ii][Uu]\\d+}")
+    public ResponseEntity<?> getBookingByCode(@PathVariable String code, HttpServletRequest request) {
+        if (sessionUserId(request) == null) {
+            return loginRequired();
+        }
+        Matcher matcher = BOOKING_CODE.matcher(code);
+        booking found = matcher.matches()
+                ? bookingDao.findById(Integer.parseInt(matcher.group(1)) - CODE_OFFSET).orElse(null)
+                : null;
+        // Codes are sequential, so someone else's booking looks the same as a missing one
+        if (found == null || !canAccess(request, found)) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("message", "Booking not found."));
+        }
+        return ResponseEntity.ok(found);
+    }
+
+    @GetMapping("/bookings/renter/{userId}")
     public ResponseEntity<List<booking>> getBookingsByRenterId(
             @PathVariable Integer userId,
             HttpServletRequest request) {
@@ -103,7 +141,7 @@ public class bookingcontroller {
         return ResponseEntity.ok(bookingDao.findByRenter_UserIdOrderByCreatedAtDesc(userId));
     }
 
-    @GetMapping("/car/{carId}")
+    @GetMapping("/bookings/car/{carId}")
     public ResponseEntity<List<booking>> getBookingsByCarId(
             @PathVariable Integer carId,
             HttpServletRequest request) {
@@ -113,7 +151,7 @@ public class bookingcontroller {
         return ResponseEntity.ok(bookingDao.findByCar_CarId(carId));
     }
 
-    @GetMapping("/status/{status}")
+    @GetMapping("/bookings/status/{status}")
     public ResponseEntity<List<booking>> getBookingsByStatus(
             @PathVariable String status,
             HttpServletRequest request) {
@@ -129,7 +167,7 @@ public class bookingcontroller {
 
     // ------------------------------------------------------------- creation
 
-    @PostMapping
+    @PostMapping("/bookings")
     public ResponseEntity<booking> createBooking(
             @RequestBody booking req,
             HttpServletRequest request) {
@@ -264,7 +302,7 @@ public class bookingcontroller {
 
     // ---------------------------------------------------- state transitions
 
-    @PatchMapping("/{id}/status")
+    @PatchMapping("/bookings/{id}/status")
     public ResponseEntity<booking> updateBookingStatus(
             @PathVariable Integer id,
             @RequestParam String status,
@@ -284,7 +322,7 @@ public class bookingcontroller {
         return applyTransition(existing, target, actualKm, "SET_BOOKING_STATUS", request);
     }
 
-    @PostMapping("/{id}/cancel")
+    @PostMapping("/bookings/{id}/cancel")
     public ResponseEntity<booking> cancelBooking(@PathVariable Integer id, HttpServletRequest request) {
         booking existing = bookingDao.findById(id).orElse(null);
         if (existing == null) {
@@ -296,7 +334,7 @@ public class bookingcontroller {
         return applyTransition(existing, "CANCELLED", null, "CANCEL_BOOKING", request);
     }
 
-    @PostMapping("/{id}/complete")
+    @PostMapping("/bookings/{id}/complete")
     public ResponseEntity<booking> completeBooking(
             @PathVariable Integer id,
             @RequestParam(required = false) BigDecimal actualKm,
@@ -311,7 +349,7 @@ public class bookingcontroller {
         return applyTransition(existing, "COMPLETED", actualKm, "COMPLETE_BOOKING", request);
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/bookings/{id}")
     public ResponseEntity<Void> deleteBooking(@PathVariable Integer id, HttpServletRequest request) {
         if (!isAdmin(request)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
@@ -331,6 +369,33 @@ public class bookingcontroller {
         }
         auditIfAdmin(request, "DELETE_BOOKING", id, "Deleted booking");
         return ResponseEntity.noContent().build();
+    }
+
+    // --------------------------------------------------- driver assignment
+
+    /** Body: {"driverId": 5} assigns or replaces, {"driverId": null} unassigns. */
+    @PatchMapping("/admin/bookings/{id}/driver")
+    public ResponseEntity<?> assignDriver(
+            @PathVariable Integer id,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request) {
+        if (!isAdmin(request)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        Object raw = body.get("driverId");
+        if (!body.containsKey("driverId") || (raw != null && !(raw instanceof Integer))) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message", "driverId is required: an integer, or null to unassign."));
+        }
+        try {
+            booking saved = bookingService.assignDriver(id, (Integer) raw);
+            auditIfAdmin(request, "ASSIGN_DRIVER", id, "driverId=" + raw);
+            return ResponseEntity.ok(saved);
+        } catch (ResourceNotFoundException ex) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", ex.getMessage()));
+        } catch (DriverService.DriverConflictException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", ex.getMessage()));
+        }
     }
 
     // -------------------------------------------------------------- helpers
@@ -441,6 +506,11 @@ public class bookingcontroller {
         if (isAdmin(request)) {
             auditLogger.logCurrentAdmin(action, "BOOKING", String.valueOf(bookingId), details);
         }
+    }
+
+    private static ResponseEntity<?> loginRequired() {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of("message", "Login required."));
     }
 
     private static Integer sessionUserId(HttpServletRequest request) {

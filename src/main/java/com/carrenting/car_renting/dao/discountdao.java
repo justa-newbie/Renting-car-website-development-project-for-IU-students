@@ -1,6 +1,8 @@
 package com.carrenting.car_renting.dao;
 
 import com.carrenting.car_renting.model.discount;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -16,6 +18,9 @@ public interface discountdao extends JpaRepository<discount, Integer> {
 
     List<discount> findByIsActiveTrueAndValidFromLessThanEqualAndValidToGreaterThanEqual(
             LocalDateTime now, LocalDateTime sameNow);
+
+    Page<discount> findByIsActiveTrueAndValidFromLessThanEqualAndValidToGreaterThanEqual(
+            LocalDateTime now, LocalDateTime sameNow, Pageable pageable);
 
     boolean existsByCode(String code);
 

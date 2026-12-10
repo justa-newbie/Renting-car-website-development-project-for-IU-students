@@ -2,20 +2,32 @@ package com.carrenting.car_renting.controller;
 
 import com.carrenting.car_renting.dao.discountdao;
 import com.carrenting.car_renting.model.discount;
+import com.carrenting.car_renting.service.DiscountService;
 import com.carrenting.car_renting.util.auditlogger;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
+// Class-level base is /api (not /api/discounts) so the coupon check can also be served at /api/coupons/check.
+// Every existing endpoint keeps its URL.
 @RestController
-@RequestMapping("/api/discounts")
+@RequestMapping("/api")
 public class discountcontroller {
 
     private static final Set<String> VALID_TYPES = Set.of("PERCENTAGE", "FIXED");
@@ -25,34 +37,67 @@ public class discountcontroller {
     private static final BigDecimal MAX_PERCENTAGE = new BigDecimal("100");
 
     private final discountdao discountDao;
+    private final DiscountService discountService;
     private final auditlogger auditLogger;
 
     public discountcontroller(
             discountdao discountDao,
+            DiscountService discountService,
             auditlogger auditLogger) {
         this.discountDao = discountDao;
+        this.discountService = discountService;
         this.auditLogger = auditLogger;
     }
 
-    @GetMapping
+    public record couponcheckrequest(
+            @NotBlank(message = "Coupon code is required.")
+            @Size(max = 30, message = "Coupon code must be at most 30 characters.")
+            String code,
+
+            @NotNull(message = "Subtotal is required.")
+            @DecimalMin(value = "0.01", message = "Subtotal must be greater than 0.")
+            BigDecimal subtotal) {
+    }
+
+    /**
+     * Coupon preview. Always 200 with {valid, reason, message, discountAmount, finalTotal, ...} for a
+     * well-formed request, including rejected coupons (valid = false). 400 only for a malformed request.
+     * Advisory only: POST /api/bookings recomputes the discount on the server.
+     */
+    @PostMapping({"/discounts/check", "/coupons/check"})
+    public ResponseEntity<?> checkCoupon(
+            @Valid @RequestBody couponcheckrequest body,
+            BindingResult bindingResult) {
+        if (bindingResult.hasErrors()) {
+            return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validation failed.",
+                    toFieldErrors(bindingResult));
+        }
+        try {
+            return ResponseEntity.ok(discountService.checkCoupon(body.code(), body.subtotal()));
+        } catch (DiscountService.ValidationException ex) {
+            return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validation failed.", ex.getFieldErrors());
+        }
+    }
+
+    @GetMapping("/discounts")
     public List<discount> getAllDiscounts() {
         return discountDao.findAll();
     }
 
-    @GetMapping("/active")
+    @GetMapping("/discounts/active")
     public List<discount> getActiveDiscounts() {
         LocalDateTime now = LocalDateTime.now();
         return discountDao.findByIsActiveTrueAndValidFromLessThanEqualAndValidToGreaterThanEqual(now, now);
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/discounts/{id}")
     public ResponseEntity<discount> getDiscountById(@PathVariable Integer id) {
         return discountDao.findById(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    @GetMapping("/code/{code}")
+    @GetMapping("/discounts/code/{code}")
     public ResponseEntity<discount> getDiscountByCode(@PathVariable String code) {
         String normalizedCode = normalize(code);
         if (isBlank(normalizedCode)) {
@@ -63,7 +108,7 @@ public class discountcontroller {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    @PostMapping
+    @PostMapping("/discounts")
     public ResponseEntity<discount> createDiscount(@RequestBody discount newDiscount) {
         if (!normalizeAndValidate(newDiscount)) {
             return ResponseEntity.badRequest().build();
@@ -86,7 +131,7 @@ public class discountcontroller {
         }
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/discounts/{id}")
     public ResponseEntity<discount> updateDiscount(
             @PathVariable Integer id,
             @RequestBody discount updated) {
@@ -118,7 +163,7 @@ public class discountcontroller {
         }
     }
 
-    @PatchMapping("/{id}/status")
+    @PatchMapping("/discounts/{id}/status")
     public ResponseEntity<discount> updateDiscountStatus(
             @PathVariable Integer id,
             @RequestParam boolean active) {
@@ -133,7 +178,7 @@ public class discountcontroller {
         return ResponseEntity.ok(saved);
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/discounts/{id}")
     public ResponseEntity<Void> deleteDiscount(@PathVariable Integer id) {
         if (!discountDao.existsById(id)) {
             return ResponseEntity.notFound().build();
@@ -195,5 +240,26 @@ public class discountcontroller {
         d.setDiscountType(type);
         d.setDiscountValue(value);
         return true;
+    }
+
+    /** {status, code, message, timestamp, fieldErrors} plus the legacy "error" key used by the filters and login. */
+    private static ResponseEntity<Map<String, Object>> error(
+            HttpStatus status, String code, String message, Map<String, String> fieldErrors) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("status", status.value());
+        body.put("code", code);
+        body.put("message", message);
+        body.put("error", message);
+        body.put("timestamp", LocalDateTime.now().toString());
+        body.put("fieldErrors", fieldErrors == null ? Map.of() : fieldErrors);
+        return ResponseEntity.status(status).body(body);
+    }
+
+    private static Map<String, String> toFieldErrors(BindingResult result) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        for (FieldError fieldError : result.getFieldErrors()) {
+            errors.putIfAbsent(fieldError.getField(), fieldError.getDefaultMessage());
+        }
+        return errors;
     }
 }

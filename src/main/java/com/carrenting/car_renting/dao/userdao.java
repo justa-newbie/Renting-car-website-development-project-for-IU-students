@@ -1,3 +1,4 @@
+// dao/userdao.java
 package com.carrenting.car_renting.dao;
 
 import com.carrenting.car_renting.model.user;
@@ -16,6 +17,10 @@ public interface userdao extends JpaRepository<user, Integer> {
     boolean existsByEmail(String email);
 
     boolean existsByPhoneNumber(String phoneNumber);
+
+    boolean existsByEmailAndUserIdNot(String email, Integer userId);
+
+    boolean existsByPhoneNumberAndUserIdNot(String phoneNumber, Integer userId);
 
     List<user> findByIsActive(boolean isActive);
 }

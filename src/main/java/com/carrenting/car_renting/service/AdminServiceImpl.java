@@ -10,7 +10,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @Transactional(readOnly = true)
@@ -73,5 +75,30 @@ public class AdminServiceImpl implements AdminService {
             throw new ResourceNotFoundException("Admin", "id", id);
         }
         adminDao.deleteById(id);
+    }
+
+    @Override
+    public AdminStats getStats() {
+        return new AdminStats(
+                toMap(adminDao.countUsersByRole(), "ADMIN", "RENTER", "OWNER"),
+                toMap(adminDao.countCarsByStatus(), "AVAILABLE", "RENTED", "MAINTENANCE", "INACTIVE"),
+                toMap(adminDao.countBookingsByStatus(),
+                        "PENDING", "CONFIRMED", "ONGOING", "COMPLETED", "CANCELLED"),
+                adminDao.countDrivers(),
+                adminDao.countActiveDrivers(),
+                adminDao.countExpiredDriverLicenses(),
+                adminDao.sumCompletedRevenue());
+    }
+
+    /** Every key is present, with 0 when there are no rows. */
+    private static Map<String, Long> toMap(List<Object[]> rows, String... keys) {
+        Map<String, Long> result = new LinkedHashMap<>();
+        for (String key : keys) {
+            result.put(key, 0L);
+        }
+        for (Object[] row : rows) {
+            result.put(String.valueOf(row[0]), ((Number) row[1]).longValue());
+        }
+        return result;
     }
 }
