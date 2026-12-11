@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 @Component
@@ -33,7 +34,12 @@ public class authfilter extends OncePerRequestFilter {
         if (path.equals("/api/renters") && "POST".equalsIgnoreCase(method)) {
             return true;
         }
-        // Allow public read for cars and active discounts/coupons
+        // Allow public contact submission and newsletter subscription
+        if ("POST".equalsIgnoreCase(method)
+                && (path.equals("/api/contact") || path.equals("/api/subscribers"))) {
+            return true;
+        }
+        // Allow public read for cars (including car reviews) and active discounts/coupons
         if ("GET".equalsIgnoreCase(method)) {
             if (path.equals("/api/cars") || path.startsWith("/api/cars/")) {
                 return true;
@@ -65,10 +71,15 @@ public class authfilter extends OncePerRequestFilter {
         String email = (String) session.getAttribute(SESSION_USER_EMAIL);
         String role = (String) session.getAttribute(SESSION_USER_ROLE);
 
+        List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+        if (role != null && !role.isBlank()) {
+            authorities.add(new SimpleGrantedAuthority("ROLE_" + role));
+        }
+
         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                 email,
                 null,
-                List.of(new SimpleGrantedAuthority("ROLE_" + role))
+                authorities
         );
         SecurityContextHolder.getContext().setAuthentication(authentication);
 

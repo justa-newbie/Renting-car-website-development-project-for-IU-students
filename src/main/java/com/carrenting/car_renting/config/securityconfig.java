@@ -34,13 +34,28 @@ public class securityconfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
+                        // Auth & public registration/onboarding
                         .requestMatchers("/api/auth/login", "/api/auth/logout", "/api/auth/register", "/api/auth/me").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/renters").permitAll()
+
+                        // Public contact & newsletter subscription (API layer)
+                        .requestMatchers(HttpMethod.POST, "/api/contact").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/subscribers").permitAll()
+
+                        // Cars & reviews: public read; review submission requires authenticated user
+                        // Placed BEFORE POST /api/cars/** (ADMIN) so user reviews are not blocked as 403
                         .requestMatchers(HttpMethod.GET, "/api/cars", "/api/cars/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/cars/*/reviews").authenticated()
+
+                        // Discounts / coupons
                         .requestMatchers(HttpMethod.GET, "/api/discounts", "/api/coupons").permitAll()
                         .requestMatchers("/api/discounts/all", "/api/coupons/all").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/discounts/*", "/api/coupons/*").permitAll()
+
+                        // Authenticated current user profile
                         .requestMatchers("/api/users/me", "/api/users/me/**").authenticated()
+
+                        // Admin-only routes (cars write, bookings management, discounts write, drivers, owners, admins, users, licenses)
                         .requestMatchers(HttpMethod.POST, "/api/cars/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/cars/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/cars/**").hasRole("ADMIN")
@@ -51,7 +66,17 @@ public class securityconfig {
                         .requestMatchers(HttpMethod.PUT, "/api/discounts/**", "/api/coupons/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/discounts/**", "/api/coupons/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/renters").hasRole("ADMIN")
-                        .requestMatchers("/api/admins/**", "/api/users/**", "/api/licenses/*/verify").hasRole("ADMIN")
+                        .requestMatchers(
+                                "/api/admin/drivers",
+                                "/api/admin/drivers/**",
+                                "/api/owners",
+                                "/api/owners/**",
+                                "/api/admins",
+                                "/api/admins/**",
+                                "/api/users/**",
+                                "/api/licenses/*/verify"
+                        ).hasRole("ADMIN")
+
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(authFilter, UsernamePasswordAuthenticationFilter.class)

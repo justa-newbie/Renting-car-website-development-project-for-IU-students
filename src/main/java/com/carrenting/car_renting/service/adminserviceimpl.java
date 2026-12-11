@@ -1,16 +1,19 @@
 package com.carrenting.car_renting.service;
 
-import com.carrenting.car_renting.dao.admindao;
-import com.carrenting.car_renting.dao.userdao;
-import com.carrenting.car_renting.exception.resourcenotfoundexception;
-import com.carrenting.car_renting.model.admin;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import com.carrenting.car_renting.dao.admindao;
+import com.carrenting.car_renting.dao.userdao;
+import com.carrenting.car_renting.exception.resourcenotfoundexception;
+import com.carrenting.car_renting.model.admin;
 
 @Service
 @Transactional(readOnly = true)
@@ -73,5 +76,30 @@ public class adminserviceimpl implements adminservice {
             throw new resourcenotfoundexception("Admin", "id", id);
         }
         adminDao.deleteById(id);
+    }
+
+    @Override
+    public AdminStats getStats() {
+        return new AdminStats(
+                toMap(adminDao.countUsersByRole(), "ADMIN", "RENTER", "OWNER"),
+                toMap(adminDao.countCarsByStatus(), "AVAILABLE", "RENTED", "MAINTENANCE", "INACTIVE"),
+                toMap(adminDao.countBookingsByStatus(),
+                        "PENDING", "CONFIRMED", "ONGOING", "COMPLETED", "CANCELLED"),
+                adminDao.countDrivers(),
+                adminDao.countActiveDrivers(),
+                adminDao.countExpiredDriverLicenses(),
+                adminDao.sumCompletedRevenue());
+    }
+
+    /** Every key is present, with 0 when there are no rows. */
+    private static Map<String, Long> toMap(List<Object[]> rows, String... keys) {
+        Map<String, Long> result = new LinkedHashMap<>();
+        for (String key : keys) {
+            result.put(key, 0L);
+        }
+        for (Object[] row : rows) {
+            result.put(String.valueOf(row[0]), ((Number) row[1]).longValue());
+        }
+        return result;
     }
 }

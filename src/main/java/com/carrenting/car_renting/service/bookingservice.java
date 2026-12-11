@@ -1,8 +1,9 @@
 package com.carrenting.car_renting.service;
 
-import com.carrenting.car_renting.model.booking;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+
+import com.carrenting.car_renting.model.booking;
 
 public interface bookingservice {
 
@@ -23,4 +24,7 @@ public interface bookingservice {
     booking cancelBooking(Integer id);
 
     void deleteBooking(Integer id);
+
+    /** driverId null means unassign. */
+    booking assignDriver(Integer bookingId, Integer driverId);
 }

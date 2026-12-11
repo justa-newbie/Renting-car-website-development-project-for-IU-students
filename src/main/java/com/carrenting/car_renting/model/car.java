@@ -1,17 +1,25 @@
 package com.carrenting.car_renting.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "cars")
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class car {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "car_id")
     private Integer carId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_id")
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "passwordHash",
+            "email", "phoneNumber", "role", "active", "emailVerified", "lastLogin", "createdAt", "updatedAt"})
+    private owner owner;
 
     @Column(nullable = false, length = 60)
     private String brand;
@@ -39,6 +47,9 @@ public class car {
 
     @Column(name = "price_per_day", nullable = false, precision = 12, scale = 2)
     private BigDecimal pricePerDay;
+
+    @Column(name = "price_per_km", precision = 10, scale = 2)
+    private BigDecimal pricePerKm = BigDecimal.ZERO;
 
     @Column(nullable = false, length = 80)
     private String city;
@@ -77,6 +88,9 @@ public class car {
     protected void onCreate() {
         this.createdAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
+        if (this.status == null) {
+            this.status = "ACTIVE";
+        }
     }
 
     @PreUpdate
@@ -86,6 +100,9 @@ public class car {
 
     public Integer getCarId() { return carId; }
     public void setCarId(Integer carId) { this.carId = carId; }
+
+    public owner getOwner() { return owner; }
+    public void setOwner(owner owner) { this.owner = owner; }
 
     public String getBrand() { return brand; }
     public void setBrand(String brand) { this.brand = brand; }
@@ -113,6 +130,9 @@ public class car {
 
     public BigDecimal getPricePerDay() { return pricePerDay; }
     public void setPricePerDay(BigDecimal pricePerDay) { this.pricePerDay = pricePerDay; }
+
+    public BigDecimal getPricePerKm() { return pricePerKm; }
+    public void setPricePerKm(BigDecimal pricePerKm) { this.pricePerKm = pricePerKm; }
 
     public String getCity() { return city; }
     public void setCity(String city) { this.city = city; }

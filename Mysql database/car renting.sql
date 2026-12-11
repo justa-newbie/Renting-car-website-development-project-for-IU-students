@@ -1,4 +1,4 @@
--- IUDrive: database "car_renting" (khớp với code backend trên nhánh feature/connect-be)
+-- IUDrive: database "car_renting" (khớp với code backend trên nhánh feature/connect-be + bổ sung schema từ car_renting_backup.sql)
 -- Chạy trên database TRỐNG. Nếu đã có car_renting cũ thì xóa hoặc đổi tên nó trước.
 -- Tài khoản demo: admin@iudrive.vn / admin123, user@demo.com / user123, owner@demo.com / owner123
 SET NAMES utf8mb4;
@@ -25,6 +25,7 @@ CREATE TABLE `users` (
 
 CREATE TABLE `cars` (
   `car_id` int NOT NULL AUTO_INCREMENT,
+  `owner_id` int DEFAULT NULL,
   `brand` varchar(60) NOT NULL,
   `city` varchar(80) NOT NULL,
   `color` varchar(30) DEFAULT NULL,
@@ -39,6 +40,7 @@ CREATE TABLE `cars` (
   `model` varchar(80) NOT NULL,
   `plate` varchar(30) NOT NULL,
   `price_per_day` decimal(12,2) NOT NULL,
+  `price_per_km` decimal(10,2) DEFAULT NULL,
   `seats` int NOT NULL,
   `status` varchar(30) NOT NULL,
   `transmission` varchar(30) NOT NULL,
@@ -46,7 +48,9 @@ CREATE TABLE `cars` (
   `updated_at` datetime(6) DEFAULT NULL,
   `year` int NOT NULL,
   PRIMARY KEY (`car_id`),
-  UNIQUE KEY `UKh47vv10sihuuf1d7ea6ehgvh9` (`plate`)
+  UNIQUE KEY `UKh47vv10sihuuf1d7ea6ehgvh9` (`plate`),
+  KEY `fk_cars_owner` (`owner_id`),
+  CONSTRAINT `fk_cars_owner` FOREIGN KEY (`owner_id`) REFERENCES `users` (`user_id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE `discounts` (
@@ -62,6 +66,7 @@ CREATE TABLE `discounts` (
   `updated_at` datetime(6) DEFAULT NULL,
   `usage_limit` int DEFAULT NULL,
   `used_count` int NOT NULL,
+  `valid_from` datetime DEFAULT NULL,
   `discount_value` decimal(12,2) NOT NULL,
   PRIMARY KEY (`discount_id`),
   UNIQUE KEY `UKbc29q3wh0lqhy0k84bx3afk08` (`code`)
@@ -76,12 +81,29 @@ CREATE TABLE `driver_licenses` (
   `verification_status` varchar(255) NOT NULL,
   `user_id` int NOT NULL,
   `verified_by` int DEFAULT NULL,
+  `created_at` datetime(6) DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (`license_id`),
   UNIQUE KEY `UKi5gpcawunmdmhmffk0xye5xcy` (`license_number`),
   UNIQUE KEY `UKrgct3hx1w5raqpwkp8l99p4w1` (`user_id`),
   KEY `FKgfglrx4oa2ehxx49k7fb919am` (`verified_by`),
   CONSTRAINT `FK5eig49t4k25wdo7b0hs547kue` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`),
   CONSTRAINT `FKgfglrx4oa2ehxx49k7fb919am` FOREIGN KEY (`verified_by`) REFERENCES `users` (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `drivers` (
+  `driver_id` int NOT NULL AUTO_INCREMENT,
+  `full_name` varchar(100) NOT NULL,
+  `phone_number` varchar(20) NOT NULL,
+  `license_number` varchar(50) NOT NULL,
+  `license_class` varchar(10) NOT NULL,
+  `license_expiry_date` date NOT NULL,
+  `fee_per_day` decimal(12,2) NOT NULL,
+  `is_active` bit(1) NOT NULL DEFAULT b'1',
+  `created_at` datetime(6) DEFAULT CURRENT_TIMESTAMP(6),
+  `updated_at` datetime(6) DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`driver_id`),
+  UNIQUE KEY `uk_drivers_phone` (`phone_number`),
+  UNIQUE KEY `uk_drivers_license` (`license_number`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE `bookings` (
@@ -105,6 +127,17 @@ CREATE TABLE `bookings` (
   `total_price` decimal(12,2) NOT NULL,
   `updated_at` datetime(6) DEFAULT NULL,
   `with_driver` bit(1) NOT NULL,
+  `driver_id` int DEFAULT NULL,
+  `purpose` enum('TRAVEL','WEDDING','BUSINESS','OTHER') DEFAULT NULL,
+  `purpose_note` varchar(255) DEFAULT NULL,
+  `pricing_mode` enum('PER_KM','PER_DAY','HYBRID_DAY_AND_KM') DEFAULT NULL,
+  `estimated_km` decimal(10,2) DEFAULT NULL,
+  `km_included` decimal(10,2) DEFAULT NULL,
+  `price_per_km` decimal(10,2) DEFAULT NULL,
+  `actual_km` decimal(10,2) DEFAULT NULL,
+  `extra_km` decimal(10,2) NOT NULL DEFAULT 0.00,
+  `km_fee` decimal(12,2) NOT NULL DEFAULT 0.00,
+  `terms_accepted` bit(1) NOT NULL DEFAULT b'0',
   `car_id` int NOT NULL,
   `discount_id` int DEFAULT NULL,
   `user_id` int NOT NULL,
@@ -113,9 +146,11 @@ CREATE TABLE `bookings` (
   KEY `FKj1y19nc7wf0rdp24pyhomn7ck` (`car_id`),
   KEY `FKix2bmrtnqs9rddp40up5o0giu` (`discount_id`),
   KEY `FKeyog2oic85xg7hsu2je2lx3s6` (`user_id`),
+  KEY `fk_bookings_driver` (`driver_id`),
   CONSTRAINT `FKeyog2oic85xg7hsu2je2lx3s6` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`),
   CONSTRAINT `FKix2bmrtnqs9rddp40up5o0giu` FOREIGN KEY (`discount_id`) REFERENCES `discounts` (`discount_id`),
-  CONSTRAINT `FKj1y19nc7wf0rdp24pyhomn7ck` FOREIGN KEY (`car_id`) REFERENCES `cars` (`car_id`)
+  CONSTRAINT `FKj1y19nc7wf0rdp24pyhomn7ck` FOREIGN KEY (`car_id`) REFERENCES `cars` (`car_id`),
+  CONSTRAINT `fk_bookings_driver` FOREIGN KEY (`driver_id`) REFERENCES `drivers` (`driver_id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE `audit_logs` (
@@ -129,7 +164,64 @@ CREATE TABLE `audit_logs` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE `amenities` (
+  `amenity_id` int NOT NULL AUTO_INCREMENT,
+  `code` varchar(30) NOT NULL,
+  `name` varchar(50) NOT NULL,
+  `is_active` bit(1) NOT NULL DEFAULT b'1',
+  PRIMARY KEY (`amenity_id`),
+  UNIQUE KEY `uk_amenities_code` (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `car_amenities` (
+  `car_id` int NOT NULL,
+  `amenity_id` int NOT NULL,
+  PRIMARY KEY (`car_id`, `amenity_id`),
+  CONSTRAINT `fk_car_amenities_car` FOREIGN KEY (`car_id`) REFERENCES `cars` (`car_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_car_amenities_amenity` FOREIGN KEY (`amenity_id`) REFERENCES `amenities` (`amenity_id`) ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `reviews` (
+  `review_id` int NOT NULL AUTO_INCREMENT,
+  `booking_id` int NOT NULL,
+  `rating` tinyint NOT NULL,
+  `comment` varchar(1000) DEFAULT NULL,
+  `created_at` datetime(6) DEFAULT CURRENT_TIMESTAMP(6),
+  `updated_at` datetime(6) DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`review_id`),
+  UNIQUE KEY `uk_reviews_booking` (`booking_id`),
+  CONSTRAINT `chk_reviews_rating` CHECK (`rating` BETWEEN 1 AND 5),
+  CONSTRAINT `fk_reviews_booking` FOREIGN KEY (`booking_id`) REFERENCES `bookings` (`booking_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `contact_messages` (
+  `message_id` int NOT NULL AUTO_INCREMENT,
+  `name` varchar(100) NOT NULL,
+  `email` varchar(100) NOT NULL,
+  `subject` varchar(150) DEFAULT NULL,
+  `message` varchar(2000) NOT NULL,
+  `created_at` datetime(6) DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`message_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `subscribers` (
+  `subscriber_id` int NOT NULL AUTO_INCREMENT,
+  `email` varchar(100) NOT NULL,
+  `created_at` datetime(6) DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`subscriber_id`),
+  UNIQUE KEY `uk_subscribers_email` (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 -- Dữ liệu mẫu
+INSERT INTO amenities (code, name) VALUES
+('DASH_CAMERA', 'Dash camera'),
+('REVERSE_CAMERA', 'Reverse camera'),
+('GPS', 'GPS navigation'),
+('BLUETOOTH', 'Bluetooth'),
+('USB_CHARGING', 'USB charging'),
+('SUNROOF', 'Sunroof'),
+('CHILD_SEAT', 'Child seat');
+
 INSERT INTO users (user_id, role, full_name, email, phone_number, password_hash, is_active, email_verified, created_at) VALUES
 (1, 'OWNER', 'Trần Chủ Xe', 'owner@demo.com', '0987654321', '$2y$10$NMnPRji7OJGYvBakWNeQ0ecHaPZpMia3A.qL2b.F6KmhKQ70nZX2O', 1, 1, NOW()),
 (2, 'ADMIN', 'Quản trị viên', 'admin@iudrive.vn', '0900000000', '$2y$10$3mCs.XesHze8Dzg288vkq.h86tb8Um7Q/ahDkBjxVcxQ06NBIfH2C', 1, 1, NOW()),

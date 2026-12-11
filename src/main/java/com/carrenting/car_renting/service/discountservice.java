@@ -1,11 +1,16 @@
 package com.carrenting.car_renting.service;
 
-import com.carrenting.car_renting.model.discount;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
-import java.math.BigDecimal;
-import java.util.List;
+import com.carrenting.car_renting.model.discount;
 
 public interface discountservice {
 
@@ -26,4 +31,36 @@ public interface discountservice {
     discount updateDiscount(Integer id, discount updated);
 
     void deleteDiscount(Integer id);
+
+    CouponCheckResult checkCoupon(String code, BigDecimal subtotal);
+
+    CouponCheckResult checkCoupon(String code, BigDecimal subtotal, LocalDateTime at);
+
+    record CouponCheckResult(
+            boolean valid,
+            String code,
+            String reason,
+            String message,
+            Integer discountId,
+            String discountType,
+            BigDecimal discountValue,
+            BigDecimal subtotal,
+            BigDecimal discountAmount,
+            BigDecimal finalTotal,
+            LocalDateTime validFrom,
+            LocalDateTime validTo) {
+    }
+
+    class ValidationException extends RuntimeException {
+        private final Map<String, String> fieldErrors;
+
+        public ValidationException(Map<String, String> fieldErrors) {
+            super("Validation failed");
+            this.fieldErrors = Collections.unmodifiableMap(new LinkedHashMap<>(fieldErrors));
+        }
+
+        public Map<String, String> getFieldErrors() {
+            return fieldErrors;
+        }
+    }
 }

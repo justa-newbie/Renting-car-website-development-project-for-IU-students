@@ -3,15 +3,18 @@ package com.carrenting.car_renting.service;
 import com.carrenting.car_renting.dao.bookingdao;
 import com.carrenting.car_renting.dao.cardao;
 import com.carrenting.car_renting.dao.discountdao;
+import com.carrenting.car_renting.dao.driverdao;
 import com.carrenting.car_renting.dao.renterdao;
 import com.carrenting.car_renting.exception.resourcenotfoundexception;
 import com.carrenting.car_renting.model.booking;
 import com.carrenting.car_renting.model.car;
 import com.carrenting.car_renting.model.discount;
+import com.carrenting.car_renting.model.driver;
 import com.carrenting.car_renting.model.renter;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -20,6 +23,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -31,6 +35,13 @@ public class bookingserviceimpl implements bookingservice {
     private static final Set<String> ALLOWED_BOOKING_STATUSES = Set.of(
             "PENDING", "CONFIRMED", "ONGOING", "COMPLETED", "CANCELLED"
     );
+
+    private static final List<String> OPEN_DRIVER_BOOKING_STATUSES = List.of(
+            "PENDING", "CONFIRMED", "ONGOING"
+    );
+
+    // Schema note: class D is needed for 16-seaters
+    private static final Set<String> LARGE_CAR_CLASSES = Set.of("D", "E");
 
     private static final Map<String, BigDecimal> EXTRA_PRICES = Map.of(
             "insurance", BigDecimal.valueOf(80_000),
@@ -44,18 +55,21 @@ public class bookingserviceimpl implements bookingservice {
     private final cardao carDao;
     private final discountdao discountDao;
     private final discountservice discountService;
+    private final driverdao driverDao;
 
     public bookingserviceimpl(
             bookingdao bookingDao,
             renterdao renterDao,
             cardao carDao,
             discountdao discountDao,
-            discountservice discountService) {
+            discountservice discountService,
+            driverdao driverDao) {
         this.bookingDao = bookingDao;
         this.renterDao = renterDao;
         this.carDao = carDao;
         this.discountDao = discountDao;
         this.discountService = discountService;
+        this.driverDao = driverDao;
     }
 
     @Override
@@ -197,6 +211,47 @@ public class bookingserviceimpl implements bookingservice {
             throw new resourcenotfoundexception("Booking", "id", id);
         }
         bookingDao.deleteById(id);
+    }
+
+    // Row locks plus READ_COMMITTED stop two admins double-booking one driver
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public booking assignDriver(Integer bookingId, Integer driverId) {
+        booking target = bookingDao.findByIdForUpdate(bookingId)
+                .orElseThrow(() -> new resourcenotfoundexception("Booking", "id", bookingId));
+        if (!OPEN_DRIVER_BOOKING_STATUSES.contains(target.getStatus())) {
+            throw conflict("Cannot change the driver of a " + target.getStatus() + " booking.");
+        }
+        if (driverId == null) {
+            if ("ONGOING".equals(target.getStatus())) {
+                throw conflict("An ongoing booking can swap drivers but not remove one.");
+            }
+            target.setDriverId(null);
+            return bookingDao.save(target);
+        }
+
+        driver chosen = driverDao.findByIdForUpdate(driverId)
+                .orElseThrow(() -> new resourcenotfoundexception("Driver", "id", driverId));
+        if (!chosen.isActive()) {
+            throw conflict("Driver is inactive.");
+        }
+        if (chosen.getLicenseExpiryDate().isBefore(target.getEndDate())) {
+            throw conflict("Driver's license expires before the booking ends.");
+        }
+        if (Integer.valueOf(16).equals(target.getCar().getSeats())
+                && !LARGE_CAR_CLASSES.contains(chosen.getLicenseClass().toUpperCase(Locale.ROOT))) {
+            throw conflict("Driver's license class does not cover a 16-seat car.");
+        }
+        if (bookingDao.existsByDriverIdAndStatusInAndStartDateLessThanAndEndDateGreaterThanAndBookingIdNot(
+                driverId, OPEN_DRIVER_BOOKING_STATUSES, target.getEndDate(), target.getStartDate(), bookingId)) {
+            throw conflict("Driver is already assigned to an overlapping booking.");
+        }
+        target.setDriverId(driverId);
+        return bookingDao.save(target);
+    }
+
+    private static driverservice.DriverConflictException conflict(String message) {
+        return new driverservice.DriverConflictException(message);
     }
 
     private List<String> parseAndValidateExtras(String rawExtras) {

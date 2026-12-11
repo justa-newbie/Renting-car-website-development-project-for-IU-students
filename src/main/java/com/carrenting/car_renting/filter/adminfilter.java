@@ -22,11 +22,19 @@ public class adminfilter extends OncePerRequestFilter {
             return true;
         }
 
+        // User car reviews (/api/cars/{id}/reviews) are handled in reviewcontroller for authenticated users
+        boolean isCarReviewPath = path.matches("^/api/cars/[^/]+/reviews/?$");
+
         boolean isAdminRoute = path.startsWith("/api/admins")
+                || path.equals("/api/admin/drivers")
+                || path.startsWith("/api/admin/drivers/")
+                || path.equals("/api/owners")
+                || path.startsWith("/api/owners/")
                 || path.startsWith("/api/users")
                 || (path.startsWith("/api/licenses/") && path.endsWith("/verify"))
                 || (path.equals("/api/renters") && "GET".equalsIgnoreCase(method))
-                || ((path.equals("/api/cars") || path.startsWith("/api/cars/")) && !"GET".equalsIgnoreCase(method))
+                || (((path.equals("/api/cars") || path.startsWith("/api/cars/")) && !isCarReviewPath)
+                    && !"GET".equalsIgnoreCase(method))
                 || (path.equals("/api/bookings") && "GET".equalsIgnoreCase(method))
                 || (path.startsWith("/api/bookings/") && path.endsWith("/status") && "PATCH".equalsIgnoreCase(method))
                 || (path.startsWith("/api/bookings/") && "DELETE".equalsIgnoreCase(method))

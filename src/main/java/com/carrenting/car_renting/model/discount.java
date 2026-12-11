@@ -1,5 +1,6 @@
 package com.carrenting.car_renting.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -7,6 +8,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "discounts")
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class discount {
 
     @Id
@@ -28,6 +30,12 @@ public class discount {
 
     @Column(name = "min_total", precision = 12, scale = 2)
     private BigDecimal minTotal = BigDecimal.ZERO;
+
+    @Column(name = "valid_from")
+    private LocalDateTime validFrom;
+
+    @Column(name = "valid_to")
+    private LocalDateTime validTo;
 
     @Column(name = "expires_at")
     private LocalDate expiresAt;
@@ -78,6 +86,12 @@ public class discount {
 
     public BigDecimal getMinTotal() { return minTotal; }
     public void setMinTotal(BigDecimal minTotal) { this.minTotal = minTotal; }
+
+    public LocalDateTime getValidFrom() { return validFrom; }
+    public void setValidFrom(LocalDateTime validFrom) { this.validFrom = validFrom; }
+
+    public LocalDateTime getValidTo() { return validTo; }
+    public void setValidTo(LocalDateTime validTo) { this.validTo = validTo; }
 
     public LocalDate getExpiresAt() { return expiresAt; }
     public void setExpiresAt(LocalDate expiresAt) { this.expiresAt = expiresAt; }

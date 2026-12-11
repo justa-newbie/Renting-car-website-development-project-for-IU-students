@@ -9,6 +9,7 @@ import java.util.Optional;
 
 @Repository
 public interface userdao extends JpaRepository<user, Integer> {
+
     Optional<user> findByEmail(String email);
 
     Optional<user> findByPhoneNumber(String phoneNumber);
@@ -16,6 +17,10 @@ public interface userdao extends JpaRepository<user, Integer> {
     boolean existsByEmail(String email);
 
     boolean existsByPhoneNumber(String phoneNumber);
+
+    boolean existsByEmailAndUserIdNot(String email, Integer userId);
+
+    boolean existsByPhoneNumberAndUserIdNot(String phoneNumber, Integer userId);
 
     List<user> findByIsActive(boolean isActive);
 }

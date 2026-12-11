@@ -1,5 +1,21 @@
 package com.carrenting.car_renting.controller;
 
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.carrenting.car_renting.dao.driverlicensedao;
 import com.carrenting.car_renting.dao.userdao;
 import com.carrenting.car_renting.filter.authfilter;
@@ -8,15 +24,9 @@ import com.carrenting.car_renting.model.renter;
 import com.carrenting.car_renting.model.user;
 import com.carrenting.car_renting.util.auditlogger;
 import com.carrenting.car_renting.util.passwordutil;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/users")
@@ -44,6 +54,13 @@ public class usercontroller {
         if (foundUser == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Not logged in."));
         }
+        if (!foundUser.isActive()) {
+            invalidateSession(request);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "code", "ACCOUNT_DEACTIVATED",
+                    "message", "Account is deactivated."
+            ));
+        }
         return ResponseEntity.ok(authcontroller.toUserDto(foundUser));
     }
 
@@ -55,16 +72,47 @@ public class usercontroller {
         if (foundUser == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Not logged in."));
         }
+        if (!foundUser.isActive()) {
+            invalidateSession(request);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "code", "ACCOUNT_DEACTIVATED",
+                    "message", "Account is deactivated."
+            ));
+        }
 
         String name = body.get("name") != null ? body.get("name") : body.get("fullName");
+        String email = body.get("email");
         String phone = body.get("phone") != null ? body.get("phone") : body.get("phoneNumber");
         String licenseNumber = body.get("license");
 
         if (name != null && !name.isBlank()) {
             foundUser.setFullName(name.trim());
         }
+
+        if (email != null && !email.isBlank()) {
+            String normalizedEmail = email.trim().toLowerCase();
+            if (!normalizedEmail.equalsIgnoreCase(foundUser.getEmail())) {
+                if (userDao.existsByEmail(normalizedEmail)) {
+                    return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                            "code", "EMAIL_EXISTS",
+                            "message", "Email is already registered."
+                    ));
+                }
+                foundUser.setEmail(normalizedEmail);
+            }
+        }
+
         if (phone != null && !phone.isBlank()) {
-            foundUser.setPhoneNumber(phone.trim());
+            String normalizedPhone = phone.trim();
+            if (!normalizedPhone.equals(foundUser.getPhoneNumber())) {
+                if (userDao.existsByPhoneNumber(normalizedPhone)) {
+                    return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                            "code", "PHONE_EXISTS",
+                            "message", "Phone number is already registered."
+                    ));
+                }
+                foundUser.setPhoneNumber(normalizedPhone);
+            }
         }
 
         if (licenseNumber != null && foundUser instanceof renter ren) {
@@ -86,6 +134,10 @@ public class usercontroller {
         }
 
         user saved = userDao.save(foundUser);
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.setAttribute(authfilter.SESSION_USER_EMAIL, saved.getEmail());
+        }
         return ResponseEntity.ok(authcontroller.toUserDto(saved));
     }
 
@@ -97,10 +149,23 @@ public class usercontroller {
         if (foundUser == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Not logged in."));
         }
-        String oldPassword = body.get("oldPassword");
+        if (!foundUser.isActive()) {
+            invalidateSession(request);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "code", "ACCOUNT_DEACTIVATED",
+                    "message", "Account is deactivated."
+            ));
+        }
+
+        String oldPassword = body.get("oldPassword") != null
+                ? body.get("oldPassword")
+                : body.get("currentPassword");
         String newPassword = body.get("newPassword");
-        if (oldPassword == null || newPassword == null || newPassword.length() < 6) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Valid oldPassword and newPassword (min 6 chars) are required."));
+
+        if (oldPassword == null || newPassword == null || newPassword.length() < 6 || newPassword.length() > 128) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "message", "Valid oldPassword/currentPassword and newPassword (6-128 chars) are required."
+            ));
         }
         if (!passwordUtil.matches(oldPassword, foundUser.getPasswordHash())) {
             return ResponseEntity.badRequest().body(Map.of(
@@ -110,6 +175,7 @@ public class usercontroller {
         }
         foundUser.setPasswordHash(passwordUtil.hashPassword(newPassword));
         userDao.save(foundUser);
+        request.changeSessionId();
         return ResponseEntity.noContent().build();
     }
 
@@ -118,8 +184,22 @@ public class usercontroller {
         if (session == null) {
             return null;
         }
-        Integer userId = (Integer) session.getAttribute(authfilter.SESSION_USER_ID);
-        return userId != null ? userDao.findById(userId).orElse(null) : null;
+        Object id = session.getAttribute(authfilter.SESSION_USER_ID);
+        if (!(id instanceof Integer userId)) {
+            return null;
+        }
+        user found = userDao.findById(userId).orElse(null);
+        if (found == null) {
+            session.invalidate();
+        }
+        return found;
+    }
+
+    private static void invalidateSession(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
     }
 
     @GetMapping

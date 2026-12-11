@@ -1,19 +1,5 @@
 package com.carrenting.car_renting.controller;
 
-import com.carrenting.car_renting.dao.bookingdao;
-import com.carrenting.car_renting.filter.authfilter;
-import com.carrenting.car_renting.model.booking;
-import com.carrenting.car_renting.model.driverlicense;
-import com.carrenting.car_renting.model.renter;
-import com.carrenting.car_renting.service.bookingservice;
-import com.carrenting.car_renting.util.auditlogger;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
-import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -22,11 +8,40 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.carrenting.car_renting.dao.bookingdao;
+import com.carrenting.car_renting.exception.resourcenotfoundexception;
+import com.carrenting.car_renting.filter.authfilter;
+import com.carrenting.car_renting.model.booking;
+import com.carrenting.car_renting.model.driverlicense;
+import com.carrenting.car_renting.model.renter;
+import com.carrenting.car_renting.service.bookingservice;
+import com.carrenting.car_renting.service.driverservice;
+import com.carrenting.car_renting.util.auditlogger;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+
 @RestController
 @RequestMapping("/api/bookings")
 public class bookingcontroller {
 
     private static final Set<String> ALLOWED_PAYMENT_STATUSES = Set.of("UNPAID", "PAID", "REFUNDED");
+    private static final Set<String> VALID_STATUSES =
+            Set.of("PENDING", "CONFIRMED", "ONGOING", "COMPLETED", "CANCELLED");
 
     private final bookingservice bookingService;
     private final bookingdao bookingDao;
@@ -53,6 +68,54 @@ public class bookingcontroller {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Unauthorized"));
         }
         List<bookingresponse> list = bookingService.getBookingsByRenter(userId, Pageable.unpaged())
+                .getContent()
+                .stream()
+                .map(bookingresponse::from)
+                .toList();
+        return ResponseEntity.ok(list);
+    }
+
+    @GetMapping("/renter/{userId}")
+    public ResponseEntity<?> getBookingsByRenterId(
+            @PathVariable Integer userId,
+            HttpServletRequest request) {
+        if (!isAdmin(request) && !userId.equals(sessionUserId(request))) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Forbidden"));
+        }
+        List<bookingresponse> list = bookingService.getBookingsByRenter(userId, Pageable.unpaged())
+                .getContent()
+                .stream()
+                .map(bookingresponse::from)
+                .toList();
+        return ResponseEntity.ok(list);
+    }
+
+    @GetMapping("/car/{carId}")
+    public ResponseEntity<?> getBookingsByCarId(
+            @PathVariable Integer carId,
+            HttpServletRequest request) {
+        if (!isAdmin(request)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Forbidden"));
+        }
+        List<bookingresponse> list = bookingDao.findByCar_CarId(carId)
+                .stream()
+                .map(bookingresponse::from)
+                .toList();
+        return ResponseEntity.ok(list);
+    }
+
+    @GetMapping("/status/{status}")
+    public ResponseEntity<?> getBookingsByStatus(
+            @PathVariable String status,
+            HttpServletRequest request) {
+        if (!isAdmin(request)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Forbidden"));
+        }
+        String normalizedStatus = status == null ? null : status.trim().toUpperCase();
+        if (normalizedStatus == null || !VALID_STATUSES.contains(normalizedStatus)) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Invalid status: " + status));
+        }
+        List<bookingresponse> list = bookingService.getBookingsByStatus(normalizedStatus, Pageable.unpaged())
                 .getContent()
                 .stream()
                 .map(bookingresponse::from)
@@ -119,14 +182,19 @@ public class bookingcontroller {
     @PatchMapping("/{id}/status")
     public ResponseEntity<?> updateStatus(
             @PathVariable Integer id,
-            @RequestBody(required = false) Map<String, String> body,
-            @RequestParam(required = false) String status) {
-        String rawStatus = status != null ? status : (body != null ? body.get("status") : null);
+            @RequestBody(required = false) Map<String, Object> body,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) BigDecimal actualKm,
+            HttpServletRequest request) {
+        Object rawBodyStatus = body != null ? body.get("status") : null;
+        String rawStatus = status != null ? status : (rawBodyStatus != null ? String.valueOf(rawBodyStatus) : null);
         if (rawStatus == null || rawStatus.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("message", "status is required."));
         }
         String normalized = rawStatus.trim().toUpperCase();
-        String rawPayStatus = body != null ? body.get("paymentStatus") : null;
+
+        Object rawBodyPay = body != null ? body.get("paymentStatus") : null;
+        String rawPayStatus = rawBodyPay != null ? String.valueOf(rawBodyPay) : null;
         String normalizedPayStatus = null;
         if (rawPayStatus != null && !rawPayStatus.isBlank()) {
             normalizedPayStatus = rawPayStatus.trim().toUpperCase();
@@ -135,7 +203,20 @@ public class bookingcontroller {
             }
         }
 
+        BigDecimal resolvedKm = actualKm;
+        if (resolvedKm == null && body != null && body.get("actualKm") != null) {
+            try {
+                resolvedKm = new BigDecimal(String.valueOf(body.get("actualKm")));
+            } catch (NumberFormatException ex) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Invalid actualKm value."));
+            }
+        }
+
         booking updated = bookingService.updateBookingStatus(id, normalized);
+        if (resolvedKm != null) {
+            updated.setActualKm(resolvedKm);
+            updated = bookingDao.save(updated);
+        }
 
         if (normalizedPayStatus != null) {
             updated.setPaymentStatus(normalizedPayStatus);
@@ -148,8 +229,27 @@ public class bookingcontroller {
             updated = bookingDao.save(updated);
         }
 
-        auditLogger.logCurrentAdmin("UPDATE_BOOKING_STATUS", "BOOKING", String.valueOf(id),
-                "Set status=" + normalized);
+        auditIfAdmin(request, "UPDATE_BOOKING_STATUS", id, "Set status=" + normalized);
+        return ResponseEntity.ok(bookingresponse.from(updated));
+    }
+
+    @PostMapping("/{id}/complete")
+    public ResponseEntity<?> completeBooking(
+            @PathVariable Integer id,
+            @RequestParam(required = false) BigDecimal actualKm,
+            HttpServletRequest request) {
+        if (!isAdmin(request)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Forbidden"));
+        }
+        booking updated = bookingService.updateBookingStatus(id, "COMPLETED");
+        if (actualKm != null) {
+            updated.setActualKm(actualKm);
+        }
+        if (!"PAID".equalsIgnoreCase(updated.getPaymentStatus())) {
+            updated.setPaymentStatus("PAID");
+        }
+        updated = bookingDao.save(updated);
+        auditIfAdmin(request, "COMPLETE_BOOKING", id, "Completed booking");
         return ResponseEntity.ok(bookingresponse.from(updated));
     }
 
@@ -167,11 +267,41 @@ public class bookingcontroller {
         return ResponseEntity.ok(bookingresponse.from(cancelled));
     }
 
+    @PatchMapping("/admin/{id}/driver")
+    public ResponseEntity<?> assignDriver(
+            @PathVariable Integer id,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request) {
+        if (!isAdmin(request)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Forbidden"));
+        }
+        Object raw = body.get("driverId");
+        if (!body.containsKey("driverId") || (raw != null && !(raw instanceof Integer))) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message", "driverId is required: an integer, or null to unassign."));
+        }
+        try {
+            booking saved = bookingService.assignDriver(id, (Integer) raw);
+            auditIfAdmin(request, "ASSIGN_DRIVER", id, "driverId=" + raw);
+            return ResponseEntity.ok(bookingresponse.from(saved));
+        } catch (resourcenotfoundexception ex) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", ex.getMessage()));
+        } catch (driverservice.DriverConflictException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", ex.getMessage()));
+        }
+    }
+
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteBooking(@PathVariable Integer id) {
+    public ResponseEntity<Void> deleteBooking(@PathVariable Integer id, HttpServletRequest request) {
         bookingService.deleteBooking(id);
-        auditLogger.logCurrentAdmin("DELETE_BOOKING", "BOOKING", String.valueOf(id), "Deleted booking");
+        auditIfAdmin(request, "DELETE_BOOKING", id, "Deleted booking");
         return ResponseEntity.noContent().build();
+    }
+
+    private void auditIfAdmin(HttpServletRequest request, String action, Integer bookingId, String details) {
+        if (isAdmin(request)) {
+            auditLogger.logCurrentAdmin(action, "BOOKING", String.valueOf(bookingId), details);
+        }
     }
 
     private Integer sessionUserId(HttpServletRequest request) {

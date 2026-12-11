@@ -1,7 +1,9 @@
 package com.carrenting.car_renting.service;
 
+import com.carrenting.car_renting.dao.bookingdao;
 import com.carrenting.car_renting.dao.cardao;
 import com.carrenting.car_renting.exception.resourcenotfoundexception;
+import com.carrenting.car_renting.model.booking;
 import com.carrenting.car_renting.model.car;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -9,15 +11,24 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
 
 @Service
 @Transactional(readOnly = true)
 public class carserviceimpl implements carservice {
 
-    private final cardao carDao;
+    // Same statuses that block a car in bookingcontroller's overlap check; keep the two lists in sync
+    private static final List<String> BLOCKING_STATUSES = List.of("PENDING", "CONFIRMED", "ONGOING");
 
-    public carserviceimpl(cardao carDao) {
+    private final cardao carDao;
+    private final bookingdao bookingDao;
+
+    public carserviceimpl(cardao carDao, bookingdao bookingDao) {
         this.carDao = carDao;
+        this.bookingDao = bookingDao;
     }
 
     @Override
@@ -89,6 +100,23 @@ public class carserviceimpl implements carservice {
             throw new resourcenotfoundexception("Car", "id", id);
         }
         carDao.deleteById(id);
+    }
+
+    @Override
+    public List<BusyRange> getBusyRanges(Integer carId, LocalDateTime from, LocalDateTime to) {
+        if (!carDao.existsById(carId)) {
+            throw new resourcenotfoundexception("Car", "id", carId);
+        }
+        // Bookings are stored as dates: if "to" is after midnight, its whole day is part of the window
+        LocalDate windowEnd = to.toLocalTime().equals(LocalTime.MIDNIGHT)
+                ? to.toLocalDate()
+                : to.toLocalDate().plusDays(1);
+        List<booking> bookings = bookingDao
+                .findByCar_CarIdAndStatusInAndEndDateGreaterThanAndStartDateLessThanOrderByStartDateAsc(
+                        carId, BLOCKING_STATUSES, from.toLocalDate(), windowEnd);
+        return bookings.stream()
+                .map(b -> new BusyRange(b.getStartDate().atStartOfDay(), b.getEndDate().atStartOfDay()))
+                .toList();
     }
 
     private void validateCarPricing(car car) {
