@@ -124,11 +124,11 @@ export default function HeroShowcase() {
         </Link>
       )}
 
-      {/* Chip đánh giá */}
-      <div className="absolute right-3 top-20 z-10 hidden items-center gap-2.5 rounded-2xl border border-white/15 bg-white/10 p-2.5 pr-4 text-white backdrop-blur-xl sm:flex">
+      {/* Chip đánh giá: chỉ hiện khi xe có đánh giá thật */}
+      {rating.count > 0 && <div className="absolute right-3 top-20 z-10 hidden items-center gap-2.5 rounded-2xl border border-white/15 bg-white/10 p-2.5 pr-4 text-white backdrop-blur-xl sm:flex">
         <span className="grid size-9 place-items-center rounded-full bg-amber-400/25 text-amber-300"><Star className="size-4 fill-current" /></span>
-        <div className="leading-tight"><p className="text-sm font-bold">{rating.count ? rating.avg.toFixed(1) : '4.9'} / 5</p><p className="text-[11px] text-white/70">{t('Khách đánh giá', 'Guest rating')}</p></div>
-      </div>
+        <div className="leading-tight"><p className="text-sm font-bold">{rating.avg.toFixed(1)} / 5</p><p className="text-[11px] text-white/70">{t('Khách đánh giá', 'Guest rating')}</p></div>
+      </div>}
 
       {/* Điều khiển */}
       <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3">

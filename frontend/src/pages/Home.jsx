@@ -70,7 +70,7 @@ export default function Home() {
               <Button as={Link} to="/about" variant="outline" size="lg">{t('Tìm hiểu thêm', 'Learn more')}</Button>
             </div>
             <div className="mt-9 flex gap-8">
-              {[[cars.length, 0, '', t('Dòng xe', 'Vehicles')], [12.5, 1, 'K+', t('Khách hàng', 'Customers')], [30, 0, 'K+', t('Chuyến đi', 'Trips')]].map(([n, dec, suffix, label]) => (
+              {[[cars.length, 0, '', t('Dòng xe', 'Vehicles')], [new Set(cars.map((c) => c.city)).size, 0, '', t('Thành phố', 'Cities')], [new Set(cars.map((c) => c.brand)).size, 0, '', t('Hãng xe', 'Brands')]].map(([n, dec, suffix, label]) => (
                 <div key={label}>
                   <p className="text-2xl font-extrabold"><CountUp to={n} decimals={dec} suffix={suffix} /></p>
                   <p className="text-sm text-muted">{label}</p>
