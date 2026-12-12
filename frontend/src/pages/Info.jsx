@@ -26,15 +26,15 @@ export function About() {
     { icon: Handshake, title: t('Đối tác', 'Partners'), text: t('Kết nối chủ xe và người thuê, tạo thu nhập cho cộng đồng.', 'Connecting owners and renters to create income for the community.') },
   ]
   const team = [
-    ['Vũ Bảo', t('Frontend / UI-UX', 'Frontend / UI-UX')],
+    ['Vũ Quốc Bảo', t('Frontend / UI-UX', 'Frontend / UI-UX')],
     ['Nguyễn Duy Phước', t('Backend', 'Backend')],
-    ['Nguyễn Hữu Thụy', t('Backend / Database', 'Backend / Database')],
+    ['Nguyễn Hữu Thụy', t('Database / API', 'Database / API')],
   ]
   const stats = [
     [publicCars.length, 0, '', t('Dòng xe', 'Vehicles')],
-    [4, 0, '', t('Thành phố', 'Cities')],
-    [12.5, 1, 'K+', t('Khách hàng', 'Customers')],
-    [4.9, 1, '/5', t('Đánh giá', 'Rating')],
+    [new Set(publicCars.map((c) => c.city)).size, 0, '', t('Thành phố', 'Cities')],
+    [new Set(publicCars.map((c) => c.brand)).size, 0, '', t('Hãng xe', 'Brands')],
+    [Math.max(0, ...publicCars.map((c) => c.seats)), 0, '', t('Chỗ ngồi tối đa', 'Max seats')],
   ]
   return (
     <div className="container-x py-8 lg:py-10">
