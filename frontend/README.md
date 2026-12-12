@@ -13,7 +13,7 @@ npm run build    # build production vào dist/
 
 Cần Node.js 20 trở lên.
 
-## Tài khoản dùng thử (dữ liệu giả lập)
+## Tài khoản dùng thử
 
 | Vai trò | Email | Mật khẩu |
 |---|---|---|
@@ -38,20 +38,26 @@ src/
   data/         constants (hãng, màu, trạng thái...), seed (dữ liệu mẫu), content (FAQ...)
   layouts/      PublicLayout, AdminLayout
   lib/          format (tiền, ngày), pricing (tính giá, mã giảm giá)
-  pages/        các trang khách; pages/admin cho quản trị
+  pages/        các trang khách; pages/admin cho quản trị, pages/owner cho chủ xe
+  services/     http.js (gọi API), api.js (một hàm cho mỗi endpoint), demo.js (chế độ demo)
 ```
 
 ## Nối với Backend Spring Boot
 
-Hiện tại dữ liệu là **mock**, lưu trong `localStorage` (khóa `rc_db_v5`), nằm ở `src/context/StoreContext.jsx` và `src/data/seed.js`. Các trang chỉ gọi `useStore()` / `useAuth()` nên khi BE sẵn sàng bạn chỉ cần thay thân các hàm trong hai file context này bằng lời gọi `fetch`/`axios` tới `/api/...`.
+Frontend đã nối với backend: mọi dữ liệu xe, đơn thuê, mã giảm giá và tài khoản đều lấy từ API `/api/...` của Spring Boot và lưu trong MySQL.
 
-`vite.config.js` đã cấu hình proxy `/api` tới `http://localhost:8080`, nên khi dev không bị lỗi CORS.
+- `src/services/http.js` gọi API (gửi kèm cookie đăng nhập), `src/services/api.js` có một hàm cho mỗi endpoint.
+- `AuthContext` giữ người đang đăng nhập, `StoreContext` tải dữ liệu theo vai trò (người thuê, chủ xe, admin).
+- `vite.config.js` chuyển tiếp `/api` sang `http://localhost:8080`, nên khi dev không bị lỗi CORS.
+- Tài xế, đánh giá, yêu thích và so sánh xe vẫn lưu trong `localStorage` vì backend chưa có API cho các phần này.
 
-Danh sách API, mô hình dữ liệu và quy tắc nghiệp vụ: xem [`docs/API.md`](docs/API.md). Lớp gọi API đã viết sẵn ở `src/services/` (`http.js`, `api.js`) nhưng **chưa nối vào giao diện**: khi BE xong cần cho `StoreContext`/`AuthContext` gọi các hàm này và thêm trạng thái đang tải/lỗi cho các trang.
+Cách chạy cả database và backend: xem `README.md` ở thư mục gốc. Danh sách API thực tế cũng nằm ở đó.
+
+Nếu không kết nối được backend (ví dụ bản trên Netlify), web tự chuyển sang **chế độ demo**: `src/services/demo.js` trả lời các API ngay trong trình duyệt, dùng dữ liệu chụp từ database thật (`src/services/demo-data.json`).
 
 ## Ghi chú
 
-- Ảnh xe nằm ở `public/cars/` (c1.jpg đến c24.jpg), lấy từ Wikimedia Commons (CC BY-SA 4.0 / CC0), nguồn tác giả ở `src/data/imageCredits.json` và trang `/credits`. Ảnh chỉ mang tính minh họa. Muốn đổi ảnh, thay file cùng tên hoặc sửa trường `image` trong `src/data/seed.js`. Xe không có ảnh sẽ hiện hình vẽ SVG (`CarImage.jsx`).
+- Ảnh xe nằm ở `public/cars/` (c1.jpg đến c24.jpg), lấy từ Wikimedia Commons (CC BY-SA 4.0 / CC0), nguồn tác giả ở `src/data/imageCredits.json` và trang `/credits`. Ảnh chỉ mang tính minh họa. Muốn đổi ảnh, thay file cùng tên hoặc sửa cột `image` của bảng `cars` trong database. Xe không có ảnh sẽ hiện hình vẽ SVG (`CarImage.jsx`).
 - Nếu dùng lại ảnh khi nộp bài, giữ trang Nguồn ảnh để đúng yêu cầu ghi tác giả của giấy phép CC BY-SA.
 - Song ngữ: dùng `t('Tiếng Việt', 'English')` và `l({ vi, en })` từ `useI18n()`.
-- Nút "Đặt lại dữ liệu mẫu" ở trang tổng quan admin sẽ khôi phục toàn bộ dữ liệu giả.
+- Nút "Đặt lại dữ liệu mẫu" ở trang tổng quan admin khôi phục các phần lưu trong trình duyệt (tài xế, đánh giá, yêu thích, so sánh). Ở chế độ demo, nút "Đặt lại" trên dải thông báo đầu trang khôi phục toàn bộ dữ liệu demo.
