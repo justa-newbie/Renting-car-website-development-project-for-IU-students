@@ -1,5 +1,7 @@
 # API mà Frontend cần (gửi bạn làm Backend)
 
+> **Lưu ý:** đây là bản đề xuất ban đầu, viết trước khi làm backend. Code thật khác ở vài chỗ, ví dụ đăng nhập dùng session cookie của Spring Security chứ không dùng JWT. Danh sách API thực tế xem ở `README.md` thư mục gốc.
+
 Đây là **bản đề xuất** dựa trên giao diện đã làm. BE muốn đổi tên trường hay đường dẫn thì báo FE để chốt trước khi code.
 
 ## 1. Quy ước chung

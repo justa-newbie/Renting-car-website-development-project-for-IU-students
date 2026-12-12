@@ -62,8 +62,8 @@ Open http://localhost:5173. Vite forwards `/api` to the backend on port 8080.
 If the frontend cannot reach the backend (for example on a static host like Netlify), it switches to demo mode by itself:
 
 - A strip at the top of the page says the site is in demo mode.
-- `src/services/demo.js` answers the same API calls in the browser, with the same JSON shape as Spring Boot.
-- The starting data is a snapshot of the real database (`src/services/demo-data.json`): 24 cars, 11 accounts, 46 bookings, 5 promo codes. Booking dates move with today's date.
+- `frontend/src/services/demo.js` answers the same API calls in the browser, with the same JSON shape as Spring Boot.
+- The starting data is a snapshot of the real database (`frontend/src/services/demo-data.json`): 24 cars, 11 accounts, 46 bookings, 5 promo codes. Booking dates move with today's date.
 - Changes are saved in the browser's localStorage. The "Reset" button in the strip restores the snapshot.
 - The demo accounts below work in demo mode too.
 
