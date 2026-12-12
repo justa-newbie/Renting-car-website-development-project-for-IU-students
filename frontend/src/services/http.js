@@ -22,7 +22,28 @@ const query = (params = {}) => {
   return s ? '?' + s : ''
 }
 
+// Không có backend (ví dụ bản trên Netlify) thì chuyển sang chế độ demo: dữ liệu mẫu lưu trong trình duyệt.
+// Ép bật/tắt bằng VITE_DEMO=true / false. Chỉ kiểm tra một lần khi mở trang.
+let demoCheck = null
+export function isDemoMode() {
+  if (!demoCheck) {
+    const forced = import.meta.env.VITE_DEMO
+    demoCheck =
+      forced === 'true' || forced === 'false'
+        ? Promise.resolve(forced === 'true')
+        : fetch(BASE + '/cars', { credentials: 'include' })
+            .then((r) => !(r.headers.get('content-type') || '').includes('json'))
+            .catch(() => true)
+  }
+  return demoCheck
+}
+
 async function request(method, path, { params, body } = {}) {
+  if (await isDemoMode()) {
+    const { demoRequest } = await import('./demo')
+    return demoRequest(method, path, body === undefined ? undefined : JSON.parse(JSON.stringify(body)))
+  }
+
   const headers = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
 

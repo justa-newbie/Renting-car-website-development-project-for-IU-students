@@ -20,6 +20,7 @@ import AdminCustomers from './pages/admin/AdminCustomers'
 import AdminDrivers from './pages/admin/AdminDrivers'
 import AdminCoupons from './pages/admin/AdminCoupons'
 import { useAuth } from './context/AuthContext'
+import DemoBadge from './components/DemoBadge'
 
 import OwnerDashboard from './pages/owner/OwnerDashboard'
 
@@ -33,6 +34,7 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
+      <DemoBadge />
       <Routes>
         <Route element={<PublicLayout />}>
           <Route index element={<Home />} />
