@@ -37,7 +37,7 @@ API trả danh sách: trả thẳng mảng. Nếu BE muốn phân trang thì th�
   "seats": 4, "type": "sedan", "color": "white",
   "fuel": "gasoline", "transmission": "auto",
   "pricePerDay": 650000, "driverOnly": false, "driverFee": 400000,
-  "deposit": 3000000, "kmLimit": 300,
+  "deposit": 3000000, "kmLimit": 300, "pricePerKm": 4000,
   "city": "Hà Nội", "plate": "30A-123.45", "status": "active",
   "features": ["bluetooth", "camera"], "isNew": false,
   "image": "/cars/c1.jpg", "createdAt": "2026-05-10",
@@ -52,7 +52,8 @@ API trả danh sách: trả thẳng mảng. Nếu BE muốn phân trang thì th�
 | `color` | `white`, `black`, `silver`, `grey`, `red`, `blue`, `navy`, `brown` |
 | `fuel` | `gasoline`, `diesel`, `electric` |
 | `transmission` | `auto`, `manual` |
-| `status` | `active`, `maintenance` |
+| `status` | `pending` (chủ xe mới đăng, chờ admin duyệt), `active`, `maintenance` |
+| `ownerId` | id chủ xe; trống nếu là xe của công ty |
 | `city` | `Hà Nội`, `TP. Hồ Chí Minh`, `Đà Nẵng`, `Nha Trang` |
 | `features` | `bluetooth`, `camera`, `sunroof`, `gps`, `airbag`, `usb`, `cruise`, `dashcam`, `sensor`, `ac_rear`, `tv`, `mic`, `recline`, `luggage`, `wifi` |
 
@@ -65,7 +66,7 @@ Xe từ 16 chỗ: `driverOnly = true`, giá đã gồm tài xế. `plate` chỉ 
   "role": "user", "blocked": false, "license": "790123456789", "createdAt": "2026-07-01" }
 ```
 
-`role`: `user` hoặc `admin`. **Không bao giờ trả mật khẩu về FE.** BE phải băm mật khẩu (BCrypt).
+`role`: `user` (người thuê, bên BE là `RENTER`), `owner` (chủ xe) hoặc `admin`. Khi đăng ký, FE gửi `role` là `user` hoặc `owner`; BE không được cho đăng ký `admin`. **Không bao giờ trả mật khẩu về FE.** BE phải băm mật khẩu (BCrypt).
 
 ### Booking
 
@@ -78,7 +79,7 @@ Xe từ 16 chỗ: `driverOnly = true`, giá đã gồm tài xế. `plate` chỉ 
   "pickup": "12 Nguyễn Huệ, TP. Hồ Chí Minh",
   "contact": { "name": "Nguyễn Văn A", "phone": "0912345678", "email": "a@example.com", "license": "790123456789" },
   "payment": "cash", "paymentStatus": "unpaid", "status": "pending", "note": "",
-  "days": 3, "base": 1950000, "driverFee": 0, "extrasFee": 240000,
+  "days": 3, "kmIncluded": 900, "pricePerKm": 4000, "actualKm": null, "extraKm": 0, "kmFee": 0, "base": 1950000, "driverFee": 0, "extrasFee": 240000,
   "subtotal": 2190000, "discount": 300000, "total": 1890000, "deposit": 3000000,
   "createdAt": "2026-11-26"
 }
@@ -169,7 +170,7 @@ Mã lỗi mã giảm giá: `COUPON_INVALID`, `COUPON_INACTIVE`, `COUPON_EXPIRED`
 | GET, POST | `/admin/cars` | Danh sách, thêm |
 | PUT, DELETE | `/admin/cars/{id}` | Không xóa xe còn đơn `pending`/`confirmed`/`ongoing` |
 | GET | `/admin/bookings` | Lọc `status`, `q` |
-| PATCH | `/admin/bookings/{id}/status` | `{status}` |
+| PATCH | `/admin/bookings/{id}/status` | `{status, actualKm}` (`actualKm` bắt buộc khi hoàn thành đơn có giới hạn km) |
 | PATCH | `/admin/bookings/{id}/driver` | `{driverId}` (`null` để bỏ) |
 | GET | `/admin/customers` | |
 | PATCH | `/admin/customers/{id}/blocked` | `{blocked}` |
@@ -184,6 +185,8 @@ Mã lỗi mã giảm giá: `COUPON_INVALID`, `COUPON_INACTIVE`, `COUPON_EXPIRED`
 
 - `days = max(1, to - from)`, và `to` phải sau `from`.
 - `base = pricePerDay × days`
+- Giá ngày đã gồm km: `kmIncluded = car.kmLimit × days` (`kmLimit = 0` là không giới hạn). Lưu `kmIncluded` và `pricePerKm` vào đơn lúc đặt.
+- Khi trả xe, Admin gửi `actualKm`: `extraKm = max(0, actualKm - kmIncluded)`, `kmFee = extraKm × pricePerKm`, cộng vào `total` (mã giảm giá không áp lên phụ trội).
 - `driverFee = car.driverFee × days` nếu `withDriver` và xe không phải `driverOnly`, ngược lại 0.
 - Dịch vụ thêm tính mỗi ngày: `insurance` 80.000, `roadside` 40.000, `childseat` 50.000, `wifi` 40.000.
 - `subtotal = base + driverFee + extrasFee`
@@ -218,3 +221,17 @@ Xe yêu thích, danh sách so sánh, chế độ Sáng/Tối, ngôn ngữ.
 - [ ] Ảnh xe: BE lưu đường dẫn hay cho tải file lên?
 - [ ] Có phân trang phía server không?
 - [ ] Thời hạn token, có cần refresh token không?
+
+## Chủ xe (role `owner`)
+
+BE phải tự kiểm tra xe/đơn thuộc về đúng chủ xe đang đăng nhập, không tin `ownerId` do FE gửi.
+
+| Method | Đường dẫn | Ghi chú |
+|---|---|---|
+| GET | `/owner/cars` | Xe của tôi |
+| POST | `/owner/cars` | BE gán `ownerId`, `status = pending` |
+| PUT / DELETE | `/owner/cars/{id}` | Chỉ xe của mình; không được tự đổi `pending` thành `active` |
+| GET | `/owner/bookings` | Đơn của các xe mình |
+| PATCH | `/owner/bookings/{id}/status` | `{status, actualKm}` |
+
+Admin duyệt xe bằng cách đổi `status` từ `pending` sang `active`. Xe `pending`, hoặc có chủ xe bị khóa, không hiện cho người thuê.

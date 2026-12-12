@@ -1,15 +1,10 @@
 package com.carrenting.car_renting.controller;
 
-import com.carrenting.car_renting.exception.ResourceNotFoundException;
-import com.carrenting.car_renting.filter.authfilter;
-import com.carrenting.car_renting.service.ReviewService;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -17,12 +12,25 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.FieldError;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import com.carrenting.car_renting.exception.resourcenotfoundexception;
+import com.carrenting.car_renting.filter.authfilter;
+import com.carrenting.car_renting.service.reviewservice;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 @RestController
 @RequestMapping("/api/cars/{id}/reviews")
@@ -30,9 +38,9 @@ public class reviewcontroller {
 
     private static final int MAX_PAGE_SIZE = 100;
 
-    private final ReviewService reviewService;
+    private final reviewservice reviewService;
 
-    public reviewcontroller(ReviewService reviewService) {
+    public reviewcontroller(reviewservice reviewService) {
         this.reviewService = reviewService;
     }
 
@@ -50,7 +58,7 @@ public class reviewcontroller {
 
     /** Newest first. The body is a plain array; the total number of reviews is in the X-Total-Count header. */
     @GetMapping
-    public ResponseEntity<List<ReviewService.ReviewView>> getReviews(
+    public ResponseEntity<List<reviewservice.ReviewView>> getReviews(
             @PathVariable Integer id,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
@@ -58,13 +66,13 @@ public class reviewcontroller {
             return ResponseEntity.badRequest().build();
         }
         try {
-            Page<ReviewService.ReviewView> result = reviewService.getReviewsForCar(
+            Page<reviewservice.ReviewView> result = reviewService.getReviewsForCar(
                     id,
                     PageRequest.of(page, size, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("reviewId"))));
             return ResponseEntity.ok()
                     .header("X-Total-Count", String.valueOf(result.getTotalElements()))
                     .body(result.getContent());
-        } catch (ResourceNotFoundException ex) {
+        } catch (resourcenotfoundexception ex) {
             return ResponseEntity.notFound().build();
         }
     }
@@ -84,21 +92,19 @@ public class reviewcontroller {
                     toFieldErrors(bindingResult));
         }
         try {
-            ReviewService.ReviewView created = reviewService.createReview(
+            reviewservice.ReviewView created = reviewService.createReview(
                     id, userId, body.bookingId(), body.rating(), body.comment());
             return ResponseEntity.status(HttpStatus.CREATED).body(created);
-        } catch (ReviewService.ValidationException ex) {
+        } catch (reviewservice.ValidationException ex) {
             return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validation failed.", ex.getFieldErrors());
-        } catch (ReviewService.NotEligibleException ex) {
+        } catch (reviewservice.NotEligibleException ex) {
             return error(HttpStatus.FORBIDDEN, "REVIEW_NOT_ALLOWED", ex.getMessage(), null);
-        } catch (ReviewService.DuplicateReviewException ex) {
+        } catch (reviewservice.DuplicateReviewException ex) {
             return error(HttpStatus.CONFLICT, "REVIEW_ALREADY_EXISTS", ex.getMessage(), null);
-        } catch (ResourceNotFoundException ex) {
+        } catch (resourcenotfoundexception ex) {
             return error(HttpStatus.NOT_FOUND, "NOT_FOUND", "Car or booking not found.", null);
         }
     }
-
-    // ---- helpers ----
 
     private static Integer sessionUserId(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
@@ -109,7 +115,6 @@ public class reviewcontroller {
         return (userId instanceof Integer) ? (Integer) userId : null;
     }
 
-    /** {status, code, message, timestamp, fieldErrors} plus the legacy "error" key used by the filters and login. */
     private static ResponseEntity<Map<String, Object>> error(
             HttpStatus status, String code, String message, Map<String, String> fieldErrors) {
         Map<String, Object> body = new LinkedHashMap<>();

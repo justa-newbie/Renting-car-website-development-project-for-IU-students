@@ -12,17 +12,26 @@ import java.util.Optional;
 
 @Repository
 public interface discountdao extends JpaRepository<discount, Integer> {
+
+    Optional<discount> findByCodeIgnoreCase(String code);
+
     Optional<discount> findByCode(String code);
 
-    List<discount> findByIsActive(boolean isActive);
-
-    List<discount> findByIsActiveTrueAndValidFromLessThanEqualAndValidToGreaterThanEqual(
-            LocalDateTime now, LocalDateTime sameNow);
-
-    Page<discount> findByIsActiveTrueAndValidFromLessThanEqualAndValidToGreaterThanEqual(
-            LocalDateTime now, LocalDateTime sameNow, Pageable pageable);
+    boolean existsByCodeIgnoreCase(String code);
 
     boolean existsByCode(String code);
 
     boolean existsByCodeAndDiscountIdNot(String code, Integer discountId);
+
+    List<discount> findByActiveTrue();
+
+    Page<discount> findByActiveTrue(Pageable pageable);
+
+    List<discount> findByActive(boolean active);
+
+    List<discount> findByActiveTrueAndValidFromLessThanEqualAndValidToGreaterThanEqual(
+            LocalDateTime now, LocalDateTime sameNow);
+
+    Page<discount> findByActiveTrueAndValidFromLessThanEqualAndValidToGreaterThanEqual(
+            LocalDateTime now, LocalDateTime sameNow, Pageable pageable);
 }

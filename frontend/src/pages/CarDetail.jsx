@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { CalendarDays, Check, ChevronRight, Fuel, GitCompareArrows, Heart, IdCard, Info, Settings2, ShieldCheck, Users, Wallet } from 'lucide-react'
 import CarCard from '@/components/CarCard'
@@ -23,8 +23,14 @@ export default function CarDetail() {
   const { t, l, lang } = useI18n()
   const toast = useToast()
   const { user } = useAuth()
-  const { cars, getCar, carState, busyRanges, ratingOf, reviews, addReview, favorites, toggleFav, compare, toggleCompare } = useStore()
-  const car = getCar(id)
+  const { publicCars: cars, getCar, carState, busyRanges, loadBusyDates, ratingOf, reviews, addReview, favorites, toggleFav, compare, toggleCompare, isListed, carsLoading } = useStore()
+  const found = getCar(id)
+  const mine = !!found?.ownerId && found.ownerId === user?.id
+  const car = found && (isListed(found) || mine || user?.role === 'admin') ? found : null
+
+  useEffect(() => {
+    if (id) loadBusyDates(id)
+  }, [id, loadBusyDates])
 
   const [from, setFrom] = useState(sp.get('from') || todayISO())
   const [to, setTo] = useState(sp.get('to') || addDays(sp.get('from') || todayISO(), 2))
@@ -33,6 +39,7 @@ export default function CarDetail() {
   const [comment, setComment] = useState('')
   useDocTitle(car ? `${car.brand} ${car.model}` : '')
 
+  if (!car && carsLoading) return null
   if (!car) {
     return (
       <div className="container-x py-20">
@@ -53,6 +60,9 @@ export default function CarDetail() {
   const colorName = l(COLORS.find((c) => c.id === car.color))
 
   const book = () => {
+    if (mine) return toast(t('Đây là xe của bạn, không thể tự đặt', 'This is your own car'), 'error')
+    if (!from || from < todayISO()) return toast(t('Ngày nhận xe không được ở trong quá khứ', 'Pickup date cannot be in the past'), 'error')
+    if (!to || to <= from) return toast(t('Ngày trả phải sau ngày nhận', 'Return date must be after pickup'), 'error')
     if (st.state !== 'available') return toast(t('Xe không còn trống trong khoảng ngày này', 'This car is not available for these dates'), 'error')
     nav(`/booking/${car.id}?from=${from}&to=${to}${withDriver ? '&driver=1' : ''}`)
   }
@@ -148,9 +158,9 @@ export default function CarDetail() {
                 <>
                   <li className="flex gap-3 rounded-2xl border border-line bg-surface p-4 text-sm"><IdCard className="size-5 shrink-0 text-primary" /><span>{t('Tự lái: cần CCCD và bằng lái hạng', 'Self-drive: ID and licence class')} <b>{licenseFor(car.seats)}</b>.</span></li>
                   <li className="flex gap-3 rounded-2xl border border-line bg-surface p-4 text-sm"><Wallet className="size-5 shrink-0 text-primary" /><span>{t('Đặt cọc', 'Deposit')} <b>{money(car.deposit)}</b> ({t('hoàn trong 24 giờ', 'refunded in 24h')}).</span></li>
-                  <li className="flex gap-3 rounded-2xl border border-line bg-surface p-4 text-sm"><Info className="size-5 shrink-0 text-primary" /><span>{t('Giới hạn', 'Limit')} <b>{car.kmLimit} km/{t('ngày', 'day')}</b>, {t('vượt tính 3.000đ/km', 'extra 3,000đ/km')}.</span></li>
                 </>
               )}
+              {car.kmLimit > 0 && car.pricePerKm > 0 && <li className="flex gap-3 rounded-2xl border border-line bg-surface p-4 text-sm"><Info className="size-5 shrink-0 text-primary" /><span>{t('Giá thuê đã gồm', 'Price includes')} <b>{car.kmLimit} km/{t('ngày', 'day')}</b>, {t('đi vượt tính', 'extra distance')} <b>{money(car.pricePerKm)}/km</b>.</span></li>}
               <li className="flex gap-3 rounded-2xl border border-line bg-surface p-4 text-sm"><ShieldCheck className="size-5 shrink-0 text-primary" /><span>{t('Hủy miễn phí trước 24 giờ nhận xe.', 'Free cancellation up to 24h before pickup.')}</span></li>
             </ul>
           </section>
@@ -162,7 +172,7 @@ export default function CarDetail() {
               <p className="mt-3 text-sm text-muted">{t('Xe chưa có lịch đặt nào sắp tới.', 'No upcoming bookings for this car.')}</p>
             ) : (
               <div className="mt-4 flex flex-wrap gap-2">
-                {busy.map((b) => <span key={b.id} className="rounded-full bg-surface2 px-3.5 py-2 text-sm font-medium">{fmtDate(b.from, lang)} → {fmtDate(b.to, lang)}</span>)}
+                {busy.map((b) => <span key={b.from + b.to} className="rounded-full bg-surface2 px-3.5 py-2 text-sm font-medium">{fmtDate(b.from, lang)} → {fmtDate(b.to, lang)}</span>)}
               </div>
             )}
           </section>
@@ -226,6 +236,7 @@ export default function CarDetail() {
               <Row label={`${money(car.pricePerDay)} × ${q.days} ${t('ngày', 'days')}`} value={money(q.base)} />
               {q.driverFee > 0 && <Row label={`${t('Tài xế', 'Driver')} ${money(car.driverFee)} × ${q.days}`} value={money(q.driverFee)} />}
               <Row label={t('Tổng tạm tính', 'Estimated total')} value={money(q.total)} bold />
+              {q.kmIncluded > 0 && <p className="text-xs text-muted">{t(`Gồm ${q.kmIncluded} km cả chuyến, vượt tính ${money(q.pricePerKm)}/km khi trả xe.`, `Includes ${q.kmIncluded} km; extra ${money(q.pricePerKm)}/km charged at return.`)}</p>}
               {!driver && <Row label={t('Tiền cọc (hoàn lại)', 'Deposit (refundable)')} value={money(q.deposit)} muted />}
             </div>
 

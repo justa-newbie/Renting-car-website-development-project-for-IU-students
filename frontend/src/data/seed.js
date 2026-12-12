@@ -42,6 +42,9 @@ const CAR_ROWS = [
   ['Hyundai', 'Universe Noble', 2024, 45, 'bus', 'silver', 'diesel', 'auto', 7000000, 'TP. Hồ Chí Minh', ['ac_rear', 'mic', 'luggage', 'tv', 'recline', 'wifi', 'camera']],
 ]
 
+// Giá mỗi km vượt theo số chỗ (số liệu đề xuất cho đồ án)
+const KM_PRICE = { 4: 4000, 5: 4000, 7: 5000, 16: 8000, 29: 12000, 45: 18000 }
+
 const PLATE_PREFIX = { 'Hà Nội': ['30A', '29A', '30F'], 'TP. Hồ Chí Minh': ['51A', '51K', '59A'], 'Đà Nẵng': ['43A', '43B'], 'Nha Trang': ['79A', '79C'] }
 
 const VN_NAMES = [
@@ -74,7 +77,8 @@ export function buildSeed() {
       driverOnly: seats >= 16,
       driverFee: seats <= 7 ? 400000 : 0,
       deposit: seats <= 7 ? (pricePerDay >= 1000000 ? 5000000 : 3000000) : 0,
-      kmLimit: seats <= 7 ? 300 : 0,
+      kmLimit: seats <= 7 ? 300 : 200,
+      pricePerKm: KM_PRICE[seats],
       image: `/cars/c${i + 1}.jpg`,
       status: i === 7 ? 'maintenance' : 'active',
       isNew: year >= 2024 || i % 7 === 0,
@@ -82,7 +86,11 @@ export function buildSeed() {
     }
   })
 
+  // Xe của chủ xe demo; các xe còn lại là xe của công ty (ownerId trống)
+  cars.forEach((c) => { if (['c1', 'c2', 'c9', 'c10', 'c11'].includes(c.id)) c.ownerId = 'o1' })
+
   const users = [
+    { id: 'o1', name: 'Trần Chủ Xe', email: 'owner@demo.com', phone: '0987654321', password: 'owner123', role: 'owner', blocked: false, license: '', createdAt: addDays(today, -220) },
     { id: 'u0', name: 'Quản trị viên', email: 'admin@iudrive.vn', phone: '0900000000', password: 'admin123', role: 'admin', blocked: false, license: '', createdAt: addDays(today, -300) },
     { id: 'u1', name: 'Nguyễn Văn Demo', email: 'user@demo.com', phone: '0912345678', password: 'user123', role: 'user', blocked: false, license: '790123456789', createdAt: addDays(today, -120) },
     ...VN_NAMES.map((name, i) => ({
@@ -172,6 +180,10 @@ export function buildSeed() {
       })
     }
   })
+
+  // Một xe chủ xe vừa đăng, đang chờ admin duyệt
+  const base = cars[4]
+  cars.push({ ...base, id: 'c' + (cars.length + 1), ownerId: 'o1', plate: '51K-246.80', color: 'white', status: 'pending', isNew: true, createdAt: today })
 
   return { cars, users, drivers, coupons, bookings, reviews, favorites: ['c4', 'c10'], compare: [] }
 }

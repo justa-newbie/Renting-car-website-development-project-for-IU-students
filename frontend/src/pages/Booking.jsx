@@ -25,14 +25,20 @@ export default function Booking() {
   const { t, l, lang } = useI18n()
   const toast = useToast()
   const { user } = useAuth()
-  const { getCar, carState, coupons, createBooking } = useStore()
-  const car = getCar(id)
+  const { getCar, carState, coupons, createBooking, loadBusyDates, isListed, carsLoading } = useStore()
+  const found = getCar(id)
+  const car = found && isListed(found) && found.ownerId !== user?.id ? found : null
   useDocTitle(t('Đặt xe', 'Book a car'))
+
+  useEffect(() => {
+    if (id) loadBusyDates(id)
+  }, [id, loadBusyDates])
 
   const [from, setFrom] = useState(sp.get('from') || todayISO())
   const [to, setTo] = useState(sp.get('to') || addDays(todayISO(), 2))
   const [withDriver, setWithDriver] = useState(sp.get('driver') === '1')
-  const [pickup, setPickup] = useState(car?.city || CITIES[0])
+  const [city, setPickup] = useState('') // trống = người dùng chưa chọn, lấy theo thành phố của xe
+  const pickup = city || car?.city || CITIES[0]
   const [address, setAddress] = useState('')
   const [extras, setExtras] = useState([])
   const [form, setForm] = useState({ name: user?.name || '', phone: user?.phone || '', email: user?.email || '', license: user?.license || '', note: '' })
@@ -55,6 +61,7 @@ export default function Booking() {
     }
   }, [quote?.subtotal]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (!car && carsLoading) return null
   if (!car) return <div className="container-x py-20"><Empty title={t('Không tìm thấy xe', 'Car not found')} action={<Button as={Link} to="/cars">{t('Về danh sách xe', 'Back to cars')}</Button>} /></div>
 
   const state = carState(car, from, to).state
@@ -83,21 +90,26 @@ export default function Booking() {
     if (!/^(0|\+84)\d{9,10}$/.test(form.phone.replace(/\s/g, ''))) e.phone = t('Số điện thoại chưa hợp lệ', 'Invalid phone number')
     if (!/^\S+@\S+\.\S+$/.test(form.email)) e.email = t('Email chưa hợp lệ', 'Invalid email')
     if (!driver && !/^\d{9,12}$/.test(form.license.replace(/\s/g, ''))) e.license = t('Nhập số GPLX (9-12 số)', 'Enter licence number (9-12 digits)')
-    if (to <= from) e.date = t('Ngày trả phải sau ngày nhận', 'Return date must be after pickup')
-    if (state !== 'available') e.date = t('Xe không còn trống trong khoảng ngày này', 'Car not available for these dates')
+    if (!from || from < todayISO()) e.date = t('Ngày nhận xe không được ở trong quá khứ', 'Pickup date cannot be in the past')
+    else if (!to || to <= from) e.date = t('Ngày trả phải sau ngày nhận', 'Return date must be after pickup')
+    else if (state !== 'available') e.date = t('Xe không còn trống trong khoảng ngày này', 'Car not available for these dates')
     if (!agree) e.agree = t('Bạn cần đồng ý điều khoản', 'You must accept the terms')
     setErrors(e)
     return Object.keys(e).length === 0
   }
 
-  const finish = (paid) => {
-    const b = createBooking({
-      carId: car.id, userId: user.id, from, to, withDriver: driver, driverId: null, extras,
-      couponCode: coupon?.code || '', pickup: address ? `${address}, ${pickup}` : pickup,
-      contact: { name: form.name, phone: form.phone, email: form.email, license: form.license },
-      payment, paymentStatus: paid ? 'paid' : 'unpaid', note: form.note, ...quote,
-    })
-    nav(`/booking/success/${b.code}`, { replace: true })
+  const finish = async (paid) => {
+    try {
+      const b = await createBooking({
+        carId: car.id, userId: user.id, from, to, withDriver: driver, driverId: null, extras,
+        couponCode: coupon?.code || '', pickup: address ? `${address}, ${pickup}` : pickup,
+        contact: { name: form.name, phone: form.phone, email: form.email, license: form.license },
+        payment, paymentStatus: paid ? 'paid' : 'unpaid', note: form.note, ...quote,
+      })
+      nav(`/booking/success/${b.code}`, { replace: true })
+    } catch (error) {
+      toast(error.message || t('Đặt xe thất bại', 'Booking failed'), 'error')
+    }
   }
 
   const submit = (e) => {
@@ -135,7 +147,7 @@ export default function Booking() {
               <Input type="date" label={t('Ngày trả xe', 'Return date')} min={addDays(from, 1)} value={to} onChange={(e) => setTo(e.target.value)} error={errors.date} />
               <label className="block">
                 <span className="mb-1.5 block text-[13px] font-semibold">{t('Thành phố nhận xe', 'Pickup city')}</span>
-                <select value={pickup} onChange={(e) => setPickup(e.target.value)} className={inputCls}>{CITIES.map((c) => <option key={c}>{c}</option>)}</select>
+                <select value={pickup} onChange={(e) => setPickup(e.target.value)} className={inputCls}>{[...new Set([...CITIES, car.city])].filter(Boolean).map((c) => <option key={c}>{c}</option>)}</select>
               </label>
               <Input label={t('Địa chỉ giao/nhận (tùy chọn)', 'Delivery address (optional)')} placeholder={t('VD: 12 Nguyễn Huệ, Quận 1', 'e.g. 12 Nguyen Hue, District 1')} value={address} onChange={(e) => setAddress(e.target.value)} />
             </div>
@@ -236,6 +248,7 @@ export default function Booking() {
               {quote.extrasFee > 0 && <Line label={t('Dịch vụ thêm', 'Extras')} value={money(quote.extrasFee)} />}
               {quote.discount > 0 && <Line label={t('Giảm giá', 'Discount')} value={'-' + money(quote.discount)} green />}
               <div className="flex items-center justify-between border-t border-line pt-3 text-lg font-extrabold"><span>{t('Tổng cộng', 'Total')}</span><span className="text-primary">{money(quote.total)}</span></div>
+              {quote.kmIncluded > 0 && <p className="text-xs text-muted">{t(`Gồm ${quote.kmIncluded} km cả chuyến, vượt tính ${money(quote.pricePerKm)}/km khi trả xe.`, `Includes ${quote.kmIncluded} km; extra ${money(quote.pricePerKm)}/km charged at return.`)}</p>}
               {quote.deposit > 0 && <Line label={t('Tiền cọc nhận xe (hoàn lại)', 'Deposit at pickup (refundable)')} value={money(quote.deposit)} muted />}
             </div>
 

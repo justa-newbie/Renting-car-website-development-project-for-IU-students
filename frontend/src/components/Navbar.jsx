@@ -11,7 +11,7 @@ import { cx, initials } from '@/lib/format'
 
 export default function Navbar() {
   const { t } = useI18n()
-  const { user, isAdmin, logout } = useAuth()
+  const { user, isAdmin, isOwner, logout } = useAuth()
   const { favorites } = useStore()
   const nav = useNavigate()
   const loc = useLocation()
@@ -77,10 +77,11 @@ export default function Navbar() {
               {menu && (
                 <div className="animate-pop absolute right-0 mt-2 w-56 rounded-2xl border border-line bg-surface p-2 shadow-soft">
                   {isAdmin && <MenuItem to="/admin" icon={LayoutDashboard} label={t('Trang quản trị', 'Admin panel')} />}
+                  {isOwner && <MenuItem to="/owner" icon={LayoutDashboard} label={t('Trang chủ xe', 'Owner panel')} />}
                   <MenuItem to="/account" icon={User} label={t('Hồ sơ của tôi', 'My profile')} />
                   <MenuItem to="/account/bookings" icon={CalendarCheck} label={t('Đơn thuê của tôi', 'My bookings')} />
                   <MenuItem to="/account/favorites" icon={Heart} label={t('Xe yêu thích', 'Favorites')} />
-                  <button onClick={() => { logout(); nav('/') }} className="mt-1 flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-500 hover:bg-surface2">
+                  <button onClick={() => { logout(); nav('/login') }} className="mt-1 flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-500 hover:bg-surface2">
                     <LogOut className="size-4" />{t('Đăng xuất', 'Log out')}
                   </button>
                 </div>

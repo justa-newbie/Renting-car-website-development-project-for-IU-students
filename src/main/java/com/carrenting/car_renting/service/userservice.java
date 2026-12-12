@@ -1,12 +1,4 @@
-// service/UserService.java
 package com.carrenting.car_renting.service;
-
-import com.carrenting.car_renting.model.admin;
-import com.carrenting.car_renting.model.owner;
-import com.carrenting.car_renting.model.renter;
-import com.carrenting.car_renting.model.user;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -14,7 +6,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-public interface UserService {
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
+import com.carrenting.car_renting.model.admin;
+import com.carrenting.car_renting.model.owner;
+import com.carrenting.car_renting.model.renter;
+import com.carrenting.car_renting.model.user;
+
+public interface userservice {
 
     Page<user> getAllUsers(Pageable pageable);
 
@@ -31,9 +31,6 @@ public interface UserService {
     /**
      * Self-service sign-up. requestedRole may be null/blank (defaults to RENTER) or RENTER / OWNER.
      * ADMIN accounts can never be created here.
-     *
-     * @throws ValidationException    invalid input (400)
-     * @throws DuplicateUserException email or phone already registered (409)
      */
     user register(String fullName, String email, String phoneNumber, String rawPassword, String requestedRole);
 
@@ -43,15 +40,10 @@ public interface UserService {
     user updateProfile(Integer userId, String fullName, String email, String phoneNumber);
 
     /**
-     * @throws InvalidPasswordException current password does not match (400)
-     * @throws ValidationException      new password breaks the policy or equals the current one (400)
+     * Verifies current password and updates hashed new password.
      */
     void changePassword(Integer userId, String currentPassword, String newPassword);
 
-    /**
-     * Role name as stored in users.role: ADMIN, RENTER or OWNER.
-     * Falls back to the entity class, because the role field is not populated on a newly inserted entity.
-     */
     static String roleName(user u) {
         if (u.getRole() != null) {
             return u.getRole().name();
@@ -68,7 +60,6 @@ public interface UserService {
         return null;
     }
 
-    /** Safe response shape: never contains the password hash or lazy associations. */
     record UserProfile(
             Integer userId,
             String fullName,
@@ -86,7 +77,7 @@ public interface UserService {
                     u.getFullName(),
                     u.getEmail(),
                     u.getPhoneNumber(),
-                    UserService.roleName(u),
+                    userservice.roleName(u),
                     u.isActive(),
                     u.isEmailVerified(),
                     u.getLastLogin(),

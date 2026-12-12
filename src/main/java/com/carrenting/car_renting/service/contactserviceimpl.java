@@ -1,16 +1,17 @@
 package com.carrenting.car_renting.service;
 
-import com.carrenting.car_renting.dao.contactdao;
-import com.carrenting.car_renting.model.contactmessage;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.carrenting.car_renting.dao.contactdao;
+import com.carrenting.car_renting.model.contactmessage;
+
 @Service
-public class ContactServiceImpl implements ContactService {
+public class contactserviceimpl implements contactservice {
 
     private final contactdao contactDao;
 
-    public ContactServiceImpl(contactdao contactDao) {
+    public contactserviceimpl(contactdao contactDao) {
         this.contactDao = contactDao;
     }
 

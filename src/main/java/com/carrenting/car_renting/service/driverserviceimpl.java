@@ -1,24 +1,25 @@
 package com.carrenting.car_renting.service;
 
-import com.carrenting.car_renting.dao.bookingdao;
-import com.carrenting.car_renting.dao.driverdao;
-import com.carrenting.car_renting.exception.ResourceNotFoundException;
-import com.carrenting.car_renting.model.driver;
+import java.util.List;
+
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import com.carrenting.car_renting.dao.bookingdao;
+import com.carrenting.car_renting.dao.driverdao;
+import com.carrenting.car_renting.exception.resourcenotfoundexception;
+import com.carrenting.car_renting.model.driver;
 
 @Service
 @Transactional(readOnly = true)
-public class DriverServiceImpl implements DriverService {
+public class driverserviceimpl implements driverservice {
 
     private final driverdao driverDao;
     private final bookingdao bookingDao;
 
-    public DriverServiceImpl(driverdao driverDao, bookingdao bookingDao) {
+    public driverserviceimpl(driverdao driverDao, bookingdao bookingDao) {
         this.driverDao = driverDao;
         this.bookingDao = bookingDao;
     }
@@ -31,7 +32,7 @@ public class DriverServiceImpl implements DriverService {
     @Override
     public driver getDriverById(Integer id) {
         return driverDao.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Driver", "id", id));
+                .orElseThrow(() -> new resourcenotfoundexception("Driver", "id", id));
     }
 
     @Override
@@ -50,7 +51,7 @@ public class DriverServiceImpl implements DriverService {
     @Transactional
     public driver updateDriver(Integer id, DriverInput input) {
         driver existing = driverDao.findByIdForUpdate(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Driver", "id", id));
+                .orElseThrow(() -> new resourcenotfoundexception("Driver", "id", id));
         if (driverDao.existsByPhoneNumberAndDriverIdNot(input.phoneNumber(), id)) {
             throw new DriverConflictException("Phone number is already registered.");
         }

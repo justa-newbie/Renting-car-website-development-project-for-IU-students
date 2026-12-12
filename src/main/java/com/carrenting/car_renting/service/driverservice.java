@@ -1,12 +1,12 @@
 package com.carrenting.car_renting.service;
 
-import com.carrenting.car_renting.model.driver;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-public interface DriverService {
+import com.carrenting.car_renting.model.driver;
+
+public interface driverservice {
 
     List<driver> getAllDrivers();
 

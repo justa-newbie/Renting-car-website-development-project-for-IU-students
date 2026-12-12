@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Check, Pencil, Plus, Trash2 } from 'lucide-react'
 import CarImage from '@/components/CarImage'
 import Button from '@/components/ui/Button'
 import Modal from '@/components/ui/Modal'
@@ -20,13 +20,15 @@ const typeFor = (s) => (s <= 5 ? 'sedan' : s <= 9 ? 'mpv' : s <= 17 ? 'van' : s 
 
 const blank = () => ({
   brand: 'Toyota', model: '', year: new Date().getFullYear(), seats: 4, type: 'sedan', color: 'white', fuel: 'gasoline', transmission: 'auto',
-  pricePerDay: 700000, driverFee: 400000, driverOnly: false, deposit: 3000000, kmLimit: 300, city: CITIES[0], plate: '', status: 'active', features: [], isNew: false,
+  pricePerDay: 700000, driverFee: 400000, driverOnly: false, deposit: 3000000, kmLimit: 300, pricePerKm: 4000, city: CITIES[0], plate: '', status: 'active', features: [], isNew: false,
 })
 
-export default function AdminCars() {
+// ownerId có giá trị: trang của chủ xe (chỉ thấy xe mình, xe mới phải chờ admin duyệt)
+export default function AdminCars({ ownerId }) {
   const { t, l } = useI18n()
   const toast = useToast()
-  const { cars, bookings, saveCar, deleteCar, ratingOf } = useStore()
+  const { cars: allCars, bookings, saveCar, deleteCar, ratingOf, getUser } = useStore()
+  const cars = useMemo(() => (ownerId ? allCars.filter((c) => c.ownerId === ownerId) : allCars), [allCars, ownerId])
   const [q, setQ] = useState('')
   const [seat, setSeat] = useState('')
   const [status, setStatus] = useState('')
@@ -34,7 +36,12 @@ export default function AdminCars() {
   const [edit, setEdit] = useState(null) // car đang sửa/tạo
   const [errors, setErrors] = useState({})
   const [del, setDel] = useState(null)
-  useDocTitle(t('Quản lý xe', 'Vehicles'))
+  const title = ownerId ? t('Xe của tôi', 'My cars') : t('Quản lý xe', 'Vehicles')
+  useDocTitle(title)
+  const approve = async (c) => {
+    try { await saveCar({ id: c.id, status: 'active' }); toast(`${c.brand} ${c.model}: ${t('đã duyệt', 'approved')}`) }
+    catch (error) { toast(error.message || t('Duyệt xe thất bại', 'Approval failed'), 'error') }
+  }
 
   const list = useMemo(() => cars.filter((c) => {
     if (q && !`${c.brand} ${c.model} ${c.plate}`.toLowerCase().includes(q.toLowerCase())) return false
@@ -48,20 +55,28 @@ export default function AdminCars() {
   const rows = list.slice((cur - 1) * PAGE, cur * PAGE)
 
   const set = (patch) => setEdit((s) => ({ ...s, ...patch }))
-  const setSeats = (seats) => set({ seats, type: typeFor(seats), driverOnly: seats >= 16, driverFee: seats >= 16 ? 0 : edit.driverFee || 400000, deposit: seats >= 16 ? 0 : edit.deposit || 3000000, kmLimit: seats >= 16 ? 0 : edit.kmLimit || 300 })
+  const setSeats = (seats) => set({ seats, type: typeFor(seats), driverOnly: seats >= 16, driverFee: seats >= 16 ? 0 : edit.driverFee || 400000, deposit: seats >= 16 ? 0 : edit.deposit || 3000000, kmLimit: seats >= 16 ? 200 : 300 })
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
     const x = {}
     if (!edit.model.trim()) x.model = t('Nhập tên mẫu xe', 'Enter the model')
     if (!(edit.year >= 2000 && edit.year <= new Date().getFullYear() + 1)) x.year = t('Năm không hợp lệ', 'Invalid year')
     if (!(edit.pricePerDay >= 100000)) x.price = t('Giá tối thiểu 100.000đ', 'Minimum 100,000đ')
+    if (!edit.driverOnly && +edit.driverFee < 0) x.driverFee = t('Phí tài xế không được âm', 'Driver fee cannot be negative')
+    if (!edit.driverOnly && +edit.deposit < 0) x.deposit = t('Tiền cọc không được âm', 'Deposit cannot be negative')
+    if (!(edit.kmLimit >= 0)) x.kmLimit = t('Nhập số từ 0 trở lên', 'Enter 0 or more')
+    if (+edit.kmLimit > 0 && !(edit.pricePerKm >= 1000)) x.priceKm = t('Giá tối thiểu 1.000đ/km', 'Minimum 1,000đ/km')
     if (!edit.plate.trim()) x.plate = t('Nhập biển số', 'Enter the plate')
     setErrors(x)
     if (Object.keys(x).length) return
-    saveCar({ ...edit, year: +edit.year, pricePerDay: +edit.pricePerDay, driverFee: +edit.driverFee, deposit: +edit.deposit, kmLimit: +edit.kmLimit, createdAt: edit.createdAt || todayISO() })
-    toast(edit.id ? t('Đã cập nhật xe', 'Car updated') : t('Đã thêm xe mới', 'Car added'))
-    setEdit(null)
+    try {
+      await saveCar({ ...edit, ownerId: edit.ownerId || ownerId, status: ownerId && !edit.id ? 'pending' : edit.status, year: +edit.year, pricePerDay: +edit.pricePerDay, driverFee: +edit.driverFee, deposit: +edit.deposit, kmLimit: +edit.kmLimit, pricePerKm: +edit.pricePerKm, createdAt: edit.createdAt || todayISO() })
+      toast(edit.id ? t('Đã cập nhật xe', 'Car updated') : ownerId ? t('Đã đăng xe, chờ admin duyệt', 'Submitted, awaiting approval') : t('Đã thêm xe mới', 'Car added'))
+      setEdit(null)
+    } catch (error) {
+      toast(error.message || t('Lưu xe thất bại', 'Failed to save car'), 'error')
+    }
   }
 
   const tryDelete = (c) => {
@@ -73,7 +88,7 @@ export default function AdminCars() {
 
   return (
     <div>
-      <PageHead title={t('Quản lý xe', 'Vehicles')} subtitle={`${cars.length} ${t('xe trong hệ thống', 'vehicles in the system')}`} action={<Button onClick={() => { setErrors({}); setEdit(blank()) }}><Plus className="size-4" />{t('Thêm xe', 'Add car')}</Button>} />
+      <PageHead title={title} subtitle={`${cars.length} ${ownerId ? t('xe bạn đang đăng', 'cars you listed') : t('xe trong hệ thống', 'vehicles in the system')}`} action={<Button onClick={() => { setErrors({}); setEdit(blank()) }}><Plus className="size-4" />{t('Thêm xe', 'Add car')}</Button>} />
 
       <div className="mb-4 flex flex-wrap gap-3">
         <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1) }} placeholder={t('Tìm hãng, mẫu, biển số...', 'Search brand, model, plate...')} className="w-full sm:w-72" />
@@ -92,7 +107,7 @@ export default function AdminCars() {
             <Td>
               <div className="flex items-center gap-3">
                 <div className="w-20 shrink-0 rounded-xl bg-surface2 p-1.5"><CarImage src={c.image} type={c.type} color={c.color} className="w-full" /></div>
-                <div className="min-w-0"><p className="font-bold">{c.brand} {c.model}</p><p className="text-xs text-muted">{c.year} · {c.plate} · {l(FUELS[c.fuel])}</p></div>
+                <div className="min-w-0"><p className="font-bold">{c.brand} {c.model}</p><p className="text-xs text-muted">{c.year} · {c.plate} · {l(FUELS[c.fuel])}</p>{!ownerId && c.ownerId && <p className="text-xs font-semibold text-primary">{t('Chủ xe', 'Owner')}: {getUser(c.ownerId)?.name}</p>}</div>
               </div>
             </Td>
             <Td>{c.seats}</Td>
@@ -102,7 +117,8 @@ export default function AdminCars() {
             <Td><CarStatusBadge value={c.status} /></Td>
             <Td right>
               <div className="flex justify-end gap-1">
-                <IconBtn icon={Pencil} label={t('Sửa', 'Edit')} onClick={() => { setErrors({}); setEdit({ ...c }) }} />
+                {!ownerId && c.status === 'pending' && <IconBtn icon={Check} tone="success" label={t('Duyệt xe', 'Approve')} onClick={() => approve(c)} />}
+                <IconBtn icon={Pencil} label={t('Sửa', 'Edit')} onClick={() => { setErrors({}); setEdit({ ...c, pricePerKm: c.pricePerKm || blank().pricePerKm }) }} />
                 <IconBtn icon={Trash2} tone="danger" label={t('Xóa', 'Delete')} onClick={() => tryDelete(c)} />
               </div>
             </Td>
@@ -128,13 +144,14 @@ export default function AdminCars() {
               <Select label={t('Thành phố', 'City')} value={edit.city} onChange={(e) => set({ city: e.target.value })}>{CITIES.map((c) => <option key={c}>{c}</option>)}</Select>
               <Select label={t('Nhiên liệu', 'Fuel')} value={edit.fuel} onChange={(e) => set({ fuel: e.target.value })}>{Object.entries(FUELS).map(([k, v]) => <option key={k} value={k}>{l(v)}</option>)}</Select>
               <Select label={t('Hộp số', 'Transmission')} value={edit.transmission} onChange={(e) => set({ transmission: e.target.value })}>{Object.entries(TRANSMISSIONS).map(([k, v]) => <option key={k} value={k}>{l(v)}</option>)}</Select>
-              <Input label={t('Giá thuê / ngày (đ)', 'Price / day (VND)')} type="number" step="10000" value={edit.pricePerDay} onChange={(e) => set({ pricePerDay: e.target.value })} error={errors.price} />
+              <Input label={t('Giá thuê / ngày (đ)', 'Price / day (VND)')} type="number" min="100000" step="10000" value={edit.pricePerDay} onChange={(e) => set({ pricePerDay: e.target.value })} error={errors.price} />
               <Input label={t('Biển số', 'Plate')} value={edit.plate} onChange={(e) => set({ plate: e.target.value })} error={errors.plate} placeholder="30A-123.45" />
-              {!edit.driverOnly && <Input label={t('Phí tài xế / ngày (đ)', 'Driver fee / day')} type="number" step="10000" value={edit.driverFee} onChange={(e) => set({ driverFee: e.target.value })} />}
-              {!edit.driverOnly && <Input label={t('Tiền cọc (đ)', 'Deposit')} type="number" step="100000" value={edit.deposit} onChange={(e) => set({ deposit: e.target.value })} />}
-              {!edit.driverOnly && <Input label={t('Giới hạn km / ngày', 'Km limit / day')} type="number" value={edit.kmLimit} onChange={(e) => set({ kmLimit: e.target.value })} />}
+              {!edit.driverOnly && <Input label={t('Phí tài xế / ngày (đ)', 'Driver fee / day')} type="number" min="0" step="10000" value={edit.driverFee} onChange={(e) => set({ driverFee: e.target.value })} error={errors.driverFee} />}
+              {!edit.driverOnly && <Input label={t('Tiền cọc (đ)', 'Deposit')} type="number" min="0" step="100000" value={edit.deposit} onChange={(e) => set({ deposit: e.target.value })} error={errors.deposit} />}
+              <Input label={t('Km gồm trong giá / ngày (0 = không giới hạn)', 'Included km / day (0 = unlimited)')} type="number" min="0" value={edit.kmLimit} onChange={(e) => set({ kmLimit: e.target.value })} error={errors.kmLimit} />
+              <Input label={t('Giá mỗi km vượt (đ)', 'Price per extra km (VND)')} type="number" min="0" step="500" value={edit.pricePerKm} onChange={(e) => set({ pricePerKm: e.target.value })} error={errors.priceKm} />
               <Input wrapClass="sm:col-span-2" label={t('Ảnh xe (đường dẫn hoặc URL, để trống dùng hình vẽ)', 'Photo (path or URL, empty uses illustration)')} value={edit.image || ''} onChange={(e) => set({ image: e.target.value })} placeholder="/cars/c1.jpg" />
-              <Select label={t('Trạng thái', 'Status')} value={edit.status} onChange={(e) => set({ status: e.target.value })}>{Object.entries(CAR_STATUS).map(([k, v]) => <option key={k} value={k}>{l(v)}</option>)}</Select>
+              {!(ownerId && (!edit.id || edit.status === 'pending')) && <Select label={t('Trạng thái', 'Status')} value={edit.status} onChange={(e) => set({ status: e.target.value })}>{Object.entries(CAR_STATUS).filter(([k]) => !ownerId || k !== 'pending').map(([k, v]) => <option key={k} value={k}>{l(v)}</option>)}</Select>}
             </div>
 
             <div>
@@ -157,13 +174,20 @@ export default function AdminCars() {
 
             <div className="flex flex-wrap gap-6">
               <Switch checked={edit.driverOnly} onChange={(v) => set({ driverOnly: v })} label={t('Chỉ thuê kèm tài xế', 'Chauffeur only')} />
-              <Switch checked={edit.isNew} onChange={(v) => set({ isNew: v })} label={t('Gắn nhãn "Mới"', 'Mark as "New"')} />
+              {!ownerId && <Switch checked={edit.isNew} onChange={(v) => set({ isNew: v })} label={t('Gắn nhãn "Mới"', 'Mark as "New"')} />}
             </div>
           </form>
         )}
       </Modal>
 
-      <Confirm open={!!del} onClose={() => setDel(null)} onConfirm={() => { deleteCar(del.id); toast(t('Đã xóa xe', 'Car deleted'), 'info') }}
+      <Confirm open={!!del} onClose={() => setDel(null)} onConfirm={async () => {
+        try {
+          await deleteCar(del.id)
+          toast(t('Đã xóa xe', 'Car deleted'), 'info')
+        } catch (error) {
+          toast(error.message || t('Không thể xóa xe', 'Cannot delete car'), 'error')
+        }
+      }}
         title={t('Xóa xe này?', 'Delete this car?')} text={del ? `${del.brand} ${del.model} (${del.plate}) ${t('sẽ bị xóa vĩnh viễn.', 'will be permanently deleted.')}` : ''}
         confirmLabel={t('Xóa', 'Delete')} cancelLabel={t('Hủy', 'Cancel')} />
     </div>

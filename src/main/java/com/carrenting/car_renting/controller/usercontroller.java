@@ -1,147 +1,206 @@
 package com.carrenting.car_renting.controller;
 
-import com.carrenting.car_renting.dao.userdao;
-import com.carrenting.car_renting.exception.ResourceNotFoundException;
-import com.carrenting.car_renting.filter.authfilter;
-import com.carrenting.car_renting.model.user;
-import com.carrenting.car_renting.service.UserService;
-import com.carrenting.car_renting.util.auditlogger;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.validation.BindingResult;
-import org.springframework.validation.FieldError;
-import org.springframework.web.bind.annotation.*;
-
-import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.carrenting.car_renting.dao.driverlicensedao;
+import com.carrenting.car_renting.dao.userdao;
+import com.carrenting.car_renting.filter.authfilter;
+import com.carrenting.car_renting.model.driverlicense;
+import com.carrenting.car_renting.model.renter;
+import com.carrenting.car_renting.model.user;
+import com.carrenting.car_renting.util.auditlogger;
+import com.carrenting.car_renting.util.passwordutil;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 
 @RestController
 @RequestMapping("/api/users")
 public class usercontroller {
 
     private final userdao userDao;
+    private final driverlicensedao licenseDao;
+    private final passwordutil passwordUtil;
     private final auditlogger auditLogger;
-    private final UserService userService;
 
-    public usercontroller(userdao userDao, auditlogger auditLogger, UserService userService) {
+    public usercontroller(
+            userdao userDao,
+            driverlicensedao licenseDao,
+            passwordutil passwordUtil,
+            auditlogger auditLogger) {
         this.userDao = userDao;
+        this.licenseDao = licenseDao;
+        this.passwordUtil = passwordUtil;
         this.auditLogger = auditLogger;
-        this.userService = userService;
     }
-
-    public record updateprofilerequest(
-            @Size(max = 100, message = "Full name must be at most 100 characters.")
-            String fullName,
-
-            @Email(message = "Email is not valid.")
-            @Size(max = 100, message = "Email must be at most 100 characters.")
-            String email,
-
-            @Pattern(regexp = "^[+0-9 .()-]{8,25}$", message = "Phone number is not valid.")
-            String phoneNumber) {
-    }
-
-    public record changepasswordrequest(
-            @NotBlank(message = "Current password is required.")
-            @Size(max = 128, message = "Password is too long.")
-            String currentPassword,
-
-            @NotBlank(message = "New password is required.")
-            @Size(max = 128, message = "Password is too long.")
-            String newPassword) {
-    }
-
-    // ---------------------------------------------------------------- self-service
 
     @GetMapping("/me")
-    public ResponseEntity<?> getCurrentUser(HttpServletRequest request) {
-        Integer userId = sessionUserId(request);
-        if (userId == null) {
-            return unauthorized();
+    public ResponseEntity<?> getMyProfile(HttpServletRequest request) {
+        user foundUser = resolveSessionUser(request);
+        if (foundUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Not logged in."));
         }
-        try {
-            user found = userService.getUserById(userId);
-            if (!found.isActive()) {
-                invalidateSession(request);
-                return error(HttpStatus.FORBIDDEN, "ACCOUNT_DEACTIVATED", "Account is deactivated.", null);
-            }
-            return ResponseEntity.ok(UserService.UserProfile.from(found));
-        } catch (ResourceNotFoundException ex) {
+        if (!foundUser.isActive()) {
             invalidateSession(request);
-            return unauthorized();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "code", "ACCOUNT_DEACTIVATED",
+                    "message", "Account is deactivated."
+            ));
         }
+        return ResponseEntity.ok(authcontroller.toUserDto(foundUser));
     }
 
     @PatchMapping("/me")
-    public ResponseEntity<?> updateCurrentUser(
-            @Valid @RequestBody updateprofilerequest body,
-            BindingResult bindingResult,
+    public ResponseEntity<?> updateMyProfile(
+            @RequestBody Map<String, String> body,
             HttpServletRequest request) {
-        Integer userId = sessionUserId(request);
-        if (userId == null) {
-            return unauthorized();
+        user foundUser = resolveSessionUser(request);
+        if (foundUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Not logged in."));
         }
-        if (bindingResult.hasErrors()) {
-            return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validation failed.",
-                    toFieldErrors(bindingResult));
-        }
-        try {
-            user saved = userService.updateProfile(userId, body.fullName(), body.email(), body.phoneNumber());
-            HttpSession session = request.getSession(false);
-            if (session != null) {
-                // authfilter and auditlogger use the session email as the principal
-                session.setAttribute(authfilter.SESSION_USER_EMAIL, saved.getEmail());
-            }
-            return ResponseEntity.ok(UserService.UserProfile.from(saved));
-        } catch (UserService.ValidationException ex) {
-            return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validation failed.", ex.getFieldErrors());
-        } catch (UserService.DuplicateUserException ex) {
-            return error(HttpStatus.CONFLICT, "DUPLICATE_USER",
-                    "Email or phone number is already registered.", ex.getFieldErrors());
-        } catch (ResourceNotFoundException ex) {
+        if (!foundUser.isActive()) {
             invalidateSession(request);
-            return unauthorized();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "code", "ACCOUNT_DEACTIVATED",
+                    "message", "Account is deactivated."
+            ));
         }
+
+        String name = body.get("name") != null ? body.get("name") : body.get("fullName");
+        String email = body.get("email");
+        String phone = body.get("phone") != null ? body.get("phone") : body.get("phoneNumber");
+        String licenseNumber = body.get("license");
+
+        if (name != null && !name.isBlank()) {
+            foundUser.setFullName(name.trim());
+        }
+
+        if (email != null && !email.isBlank()) {
+            String normalizedEmail = email.trim().toLowerCase();
+            if (!normalizedEmail.equalsIgnoreCase(foundUser.getEmail())) {
+                if (userDao.existsByEmail(normalizedEmail)) {
+                    return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                            "code", "EMAIL_EXISTS",
+                            "message", "Email is already registered."
+                    ));
+                }
+                foundUser.setEmail(normalizedEmail);
+            }
+        }
+
+        if (phone != null && !phone.isBlank()) {
+            String normalizedPhone = phone.trim();
+            if (!normalizedPhone.equals(foundUser.getPhoneNumber())) {
+                if (userDao.existsByPhoneNumber(normalizedPhone)) {
+                    return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                            "code", "PHONE_EXISTS",
+                            "message", "Phone number is already registered."
+                    ));
+                }
+                foundUser.setPhoneNumber(normalizedPhone);
+            }
+        }
+
+        if (licenseNumber != null && foundUser instanceof renter ren) {
+            String trimmed = licenseNumber.trim();
+            if (!trimmed.isEmpty()) {
+                driverlicense dl = licenseDao.findByRenter_UserId(ren.getUserId()).orElse(null);
+                if (dl == null) {
+                    dl = new driverlicense();
+                    dl.setRenter(ren);
+                    dl.setLicenseClass("B2");
+                    dl.setIssueDate(LocalDate.now());
+                    dl.setExpiryDate(LocalDate.now().plusYears(10));
+                    dl.setVerificationStatus("PENDING");
+                }
+                dl.setLicenseNumber(trimmed);
+                licenseDao.save(dl);
+                ren.setDriverLicense(dl);
+            }
+        }
+
+        user saved = userDao.save(foundUser);
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.setAttribute(authfilter.SESSION_USER_EMAIL, saved.getEmail());
+        }
+        return ResponseEntity.ok(authcontroller.toUserDto(saved));
     }
 
     @PutMapping("/me/password")
-    public ResponseEntity<?> changeCurrentUserPassword(
-            @Valid @RequestBody changepasswordrequest body,
-            BindingResult bindingResult,
+    public ResponseEntity<?> changeMyPassword(
+            @RequestBody Map<String, String> body,
             HttpServletRequest request) {
-        Integer userId = sessionUserId(request);
-        if (userId == null) {
-            return unauthorized();
+        user foundUser = resolveSessionUser(request);
+        if (foundUser == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Not logged in."));
         }
-        if (bindingResult.hasErrors()) {
-            return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validation failed.",
-                    toFieldErrors(bindingResult));
-        }
-        try {
-            userService.changePassword(userId, body.currentPassword(), body.newPassword());
-        } catch (UserService.InvalidPasswordException ex) {
-            return error(HttpStatus.BAD_REQUEST, "INVALID_CURRENT_PASSWORD", ex.getMessage(),
-                    Map.of("currentPassword", ex.getMessage()));
-        } catch (UserService.ValidationException ex) {
-            return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validation failed.", ex.getFieldErrors());
-        } catch (ResourceNotFoundException ex) {
+        if (!foundUser.isActive()) {
             invalidateSession(request);
-            return unauthorized();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
+                    "code", "ACCOUNT_DEACTIVATED",
+                    "message", "Account is deactivated."
+            ));
         }
-        request.changeSessionId(); // rotate the id of the current session after a credential change
-        return ResponseEntity.ok(Map.of("message", "Password updated successfully."));
+
+        String oldPassword = body.get("oldPassword") != null
+                ? body.get("oldPassword")
+                : body.get("currentPassword");
+        String newPassword = body.get("newPassword");
+
+        if (oldPassword == null || newPassword == null || newPassword.length() < 6 || newPassword.length() > 128) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "message", "Valid oldPassword/currentPassword and newPassword (6-128 chars) are required."
+            ));
+        }
+        if (!passwordUtil.matches(oldPassword, foundUser.getPasswordHash())) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "code", "INVALID_PASSWORD",
+                    "message", "Current password is incorrect."
+            ));
+        }
+        foundUser.setPasswordHash(passwordUtil.hashPassword(newPassword));
+        userDao.save(foundUser);
+        request.changeSessionId();
+        return ResponseEntity.noContent().build();
     }
 
-    // ---------------------------------------------------------------- admin (unchanged)
+    private user resolveSessionUser(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session == null) {
+            return null;
+        }
+        Object id = session.getAttribute(authfilter.SESSION_USER_ID);
+        if (!(id instanceof Integer userId)) {
+            return null;
+        }
+        user found = userDao.findById(userId).orElse(null);
+        if (found == null) {
+            session.invalidate();
+        }
+        return found;
+    }
+
+    private static void invalidateSession(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+    }
 
     @GetMapping
     public List<user> getAllUsers() {
@@ -163,13 +222,28 @@ public class usercontroller {
     }
 
     @PatchMapping("/{id}/status")
-    public ResponseEntity<user> updateActiveStatus(@PathVariable Integer id, @RequestParam boolean active) {
+    public ResponseEntity<user> updateActiveStatus(
+            @PathVariable Integer id,
+            @RequestParam(required = false) Boolean active,
+            @RequestBody(required = false) Map<String, Object> body) {
+        Boolean resolvedActive = active;
+        if (resolvedActive == null && body != null) {
+            if (body.get("active") instanceof Boolean b) {
+                resolvedActive = b;
+            } else if (body.get("blocked") instanceof Boolean blocked) {
+                resolvedActive = !blocked;
+            }
+        }
+        if (resolvedActive == null) {
+            return ResponseEntity.badRequest().build();
+        }
+        final boolean targetActive = resolvedActive;
         return userDao.findById(id)
                 .map(existing -> {
-                    existing.setActive(active);
+                    existing.setActive(targetActive);
                     user saved = userDao.save(existing);
                     auditLogger.logCurrentAdmin("UPDATE_USER_STATUS", "USER", String.valueOf(id),
-                            "Set active=" + active);
+                            "Set active=" + targetActive);
                     return ResponseEntity.ok(saved);
                 })
                 .orElse(ResponseEntity.notFound().build());
@@ -183,48 +257,5 @@ public class usercontroller {
         userDao.deleteById(id);
         auditLogger.logCurrentAdmin("DELETE_USER", "USER", String.valueOf(id), "Deleted user");
         return ResponseEntity.noContent().build();
-    }
-
-    // ---------------------------------------------------------------- helpers
-
-    private static Integer sessionUserId(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-        if (session == null) {
-            return null;
-        }
-        Object id = session.getAttribute(authfilter.SESSION_USER_ID);
-        return (id instanceof Integer) ? (Integer) id : null;
-    }
-
-    private static void invalidateSession(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-        if (session != null) {
-            session.invalidate();
-        }
-    }
-
-    private static ResponseEntity<Map<String, Object>> unauthorized() {
-        return error(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Please login first.", null);
-    }
-
-    /** {status, code, message, timestamp, fieldErrors} plus the legacy "error" key used by the filters and login. */
-    private static ResponseEntity<Map<String, Object>> error(
-            HttpStatus status, String code, String message, Map<String, String> fieldErrors) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("status", status.value());
-        body.put("code", code);
-        body.put("message", message);
-        body.put("error", message);
-        body.put("timestamp", LocalDateTime.now().toString());
-        body.put("fieldErrors", fieldErrors == null ? Map.of() : fieldErrors);
-        return ResponseEntity.status(status).body(body);
-    }
-
-    private static Map<String, String> toFieldErrors(BindingResult result) {
-        Map<String, String> errors = new LinkedHashMap<>();
-        for (FieldError fieldError : result.getFieldErrors()) {
-            errors.putIfAbsent(fieldError.getField(), fieldError.getDefaultMessage());
-        }
-        return errors;
     }
 }

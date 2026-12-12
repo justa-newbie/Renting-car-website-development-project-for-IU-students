@@ -3,7 +3,7 @@ package com.carrenting.car_renting.service;
 import com.carrenting.car_renting.dao.bookingdao;
 import com.carrenting.car_renting.dao.cardao;
 import com.carrenting.car_renting.dao.reviewdao;
-import com.carrenting.car_renting.exception.ResourceNotFoundException;
+import com.carrenting.car_renting.exception.resourcenotfoundexception;
 import com.carrenting.car_renting.model.booking;
 import com.carrenting.car_renting.model.review;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -18,7 +18,7 @@ import java.util.Map;
 
 @Service
 @Transactional(readOnly = true)
-public class ReviewServiceImpl implements ReviewService {
+public class reviewserviceimpl implements reviewservice {
 
     private static final int MAX_COMMENT_LENGTH = 1000;
     private static final String COMPLETED = "COMPLETED";
@@ -27,7 +27,7 @@ public class ReviewServiceImpl implements ReviewService {
     private final bookingdao bookingDao;
     private final cardao carDao;
 
-    public ReviewServiceImpl(reviewdao reviewDao, bookingdao bookingDao, cardao carDao) {
+    public reviewserviceimpl(reviewdao reviewDao, bookingdao bookingDao, cardao carDao) {
         this.reviewDao = reviewDao;
         this.bookingDao = bookingDao;
         this.carDao = carDao;
@@ -36,7 +36,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     public Page<ReviewView> getReviewsForCar(Integer carId, Pageable pageable) {
         if (!carDao.existsById(carId)) {
-            throw new ResourceNotFoundException("Car", "id", carId);
+            throw new resourcenotfoundexception("Car", "id", carId);
         }
         return reviewDao.findByBooking_Car_CarId(carId, pageable).map(r -> toView(r, carId));
     }
@@ -60,7 +60,7 @@ public class ReviewServiceImpl implements ReviewService {
         }
 
         if (!carDao.existsById(carId)) {
-            throw new ResourceNotFoundException("Car", "id", carId);
+            throw new resourcenotfoundexception("Car", "id", carId);
         }
 
         booking target = (bookingId != null)
@@ -76,7 +76,6 @@ public class ReviewServiceImpl implements ReviewService {
             review saved = reviewDao.saveAndFlush(entity);
             return toView(saved, carId);
         } catch (DataIntegrityViolationException ex) {
-            // lost a race against a concurrent review of the same booking (UNIQUE booking_id)
             throw new DuplicateReviewException();
         }
     }
@@ -85,9 +84,8 @@ public class ReviewServiceImpl implements ReviewService {
 
     private booking resolveGivenBooking(Integer carId, Integer renterUserId, Integer bookingId) {
         booking found = bookingDao.findById(bookingId).orElse(null);
-        // someone else's booking is reported as "not found" so booking ids cannot be probed
         if (found == null || !renterUserId.equals(found.getRenter().getUserId())) {
-            throw new ResourceNotFoundException("Booking", "id", bookingId);
+            throw new resourcenotfoundexception("Booking", "id", bookingId);
         }
         if (!carId.equals(found.getCar().getCarId())) {
             throw new ValidationException(Map.of("bookingId", "This booking is not for this car."));
@@ -103,7 +101,7 @@ public class ReviewServiceImpl implements ReviewService {
 
     private booking resolveLatestEligibleBooking(Integer carId, Integer renterUserId) {
         List<booking> completed = bookingDao
-                .findByRenter_UserIdAndCar_CarIdAndStatusOrderByEndDatetimeDesc(renterUserId, carId, COMPLETED);
+                .findByRenter_UserIdAndCar_CarIdAndStatusOrderByEndDateDesc(renterUserId, carId, COMPLETED);
         if (completed.isEmpty()) {
             throw new NotEligibleException("You can only review a car after completing a booking for it.");
         }
@@ -128,7 +126,6 @@ public class ReviewServiceImpl implements ReviewService {
                 r.getCreatedAt());
     }
 
-    /** "Nguyen Huu Thuy" becomes "Nguyen T."; a single-word name is kept as is. */
     private static String displayName(String fullName) {
         if (fullName == null || fullName.isBlank()) {
             return null;

@@ -1,14 +1,15 @@
 package com.carrenting.car_renting.service;
 
-import com.carrenting.car_renting.model.admin;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
-public interface AdminService {
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
+import com.carrenting.car_renting.model.admin;
+
+public interface adminservice {
 
     Page<admin> getAllAdmins(Pageable pageable);
 
@@ -21,7 +22,7 @@ public interface AdminService {
     admin updateAdmin(Integer id, admin updated);
 
     void deleteAdmin(Integer id);
-
+    
     AdminStats getStats();
 
     record AdminStats(

@@ -2,8 +2,8 @@ package com.carrenting.car_renting.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
-
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -16,38 +16,43 @@ public class booking {
     @Column(name = "booking_id")
     private Integer bookingId;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "renter_id", nullable = false)
-    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "driverLicense", "passwordHash",
-            "email", "phoneNumber", "role", "active", "emailVerified", "lastLogin", "createdAt", "updatedAt"})
+    @Column(name = "booking_code", nullable = false, unique = true, length = 30)
+    private String bookingCode;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
     private renter renter;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "car_id", nullable = false)
-    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "owner", "createdAt", "updatedAt"})
     private car car;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "discount_id")
-    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private discount discount;
 
     @Column(name = "driver_id")
     private Integer driverId;
 
-    @Column(name = "purpose", nullable = false, length = 20)
+    @Column(name = "purpose", length = 20)
     private String purpose;
 
     @Column(name = "purpose_note", length = 255)
     private String purposeNote;
 
-    @Column(name = "pricing_mode", nullable = false, length = 30)
+    @Column(name = "pricing_mode", length = 30)
     private String pricingMode;
 
-    @Column(name = "start_datetime", nullable = false)
+    @Column(name = "start_date", nullable = false)
+    private LocalDate startDate;
+
+    @Column(name = "end_date", nullable = false)
+    private LocalDate endDate;
+
+    @Column(name = "start_datetime")
     private LocalDateTime startDatetime;
 
-    @Column(name = "end_datetime", nullable = false)
+    @Column(name = "end_datetime")
     private LocalDateTime endDatetime;
 
     @Column(name = "estimated_km", precision = 10, scale = 2)
@@ -68,20 +73,53 @@ public class booking {
     @Column(name = "km_fee", nullable = false, precision = 12, scale = 2)
     private BigDecimal kmFee = BigDecimal.ZERO;
 
-    @Column(name = "base_price", nullable = false, precision = 12, scale = 2)
+    @Column(name = "base_price", precision = 12, scale = 2)
     private BigDecimal basePrice;
 
-    @Column(name = "discount_amount", nullable = false, precision = 12, scale = 2)
-    private BigDecimal discountAmount = BigDecimal.ZERO;
+    @Column(name = "with_driver", nullable = false)
+    private boolean withDriver = false;
+
+    @Column(name = "pickup_location", length = 150)
+    private String pickupLocation;
 
     @Column(name = "total_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal totalPrice;
 
+    @Column(name = "discount_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal discountAmount = BigDecimal.ZERO;
+
+    @Column(name = "final_price", nullable = false, precision = 12, scale = 2)
+    private BigDecimal finalPrice;
+
+    @Column(name = "payment_method", nullable = false, length = 30)
+    private String paymentMethod = "CASH";
+
+    @Column(name = "payment_status", nullable = false, length = 30)
+    private String paymentStatus = "UNPAID";
+
+    @Column(nullable = false, length = 30)
+    private String status = "PENDING";
+
     @Column(name = "terms_accepted", nullable = false)
     private boolean termsAccepted = false;
 
-    @Column(name = "status", nullable = false, length = 20)
-    private String status = "PENDING";
+    @Column(length = 500)
+    private String note;
+
+    @Column(length = 255)
+    private String extras;
+
+    @Column(name = "contact_name", length = 120)
+    private String contactName;
+
+    @Column(name = "contact_phone", length = 30)
+    private String contactPhone;
+
+    @Column(name = "contact_email", length = 120)
+    private String contactEmail;
+
+    @Column(name = "contact_license", length = 40)
+    private String contactLicense;
 
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
@@ -103,6 +141,9 @@ public class booking {
     public Integer getBookingId() { return bookingId; }
     public void setBookingId(Integer bookingId) { this.bookingId = bookingId; }
 
+    public String getBookingCode() { return bookingCode; }
+    public void setBookingCode(String bookingCode) { this.bookingCode = bookingCode; }
+
     public renter getRenter() { return renter; }
     public void setRenter(renter renter) { this.renter = renter; }
 
@@ -123,6 +164,12 @@ public class booking {
 
     public String getPricingMode() { return pricingMode; }
     public void setPricingMode(String pricingMode) { this.pricingMode = pricingMode; }
+
+    public LocalDate getStartDate() { return startDate; }
+    public void setStartDate(LocalDate startDate) { this.startDate = startDate; }
+
+    public LocalDate getEndDate() { return endDate; }
+    public void setEndDate(LocalDate endDate) { this.endDate = endDate; }
 
     public LocalDateTime getStartDatetime() { return startDatetime; }
     public void setStartDatetime(LocalDateTime startDatetime) { this.startDatetime = startDatetime; }
@@ -151,17 +198,50 @@ public class booking {
     public BigDecimal getBasePrice() { return basePrice; }
     public void setBasePrice(BigDecimal basePrice) { this.basePrice = basePrice; }
 
-    public BigDecimal getDiscountAmount() { return discountAmount; }
-    public void setDiscountAmount(BigDecimal discountAmount) { this.discountAmount = discountAmount; }
+    public boolean isWithDriver() { return withDriver; }
+    public void setWithDriver(boolean withDriver) { this.withDriver = withDriver; }
+
+    public String getPickupLocation() { return pickupLocation; }
+    public void setPickupLocation(String pickupLocation) { this.pickupLocation = pickupLocation; }
 
     public BigDecimal getTotalPrice() { return totalPrice; }
     public void setTotalPrice(BigDecimal totalPrice) { this.totalPrice = totalPrice; }
 
-    public boolean isTermsAccepted() { return termsAccepted; }
-    public void setTermsAccepted(boolean termsAccepted) { this.termsAccepted = termsAccepted; }
+    public BigDecimal getDiscountAmount() { return discountAmount; }
+    public void setDiscountAmount(BigDecimal discountAmount) { this.discountAmount = discountAmount; }
+
+    public BigDecimal getFinalPrice() { return finalPrice; }
+    public void setFinalPrice(BigDecimal finalPrice) { this.finalPrice = finalPrice; }
+
+    public String getPaymentMethod() { return paymentMethod; }
+    public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
+
+    public String getPaymentStatus() { return paymentStatus; }
+    public void setPaymentStatus(String paymentStatus) { this.paymentStatus = paymentStatus; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public boolean isTermsAccepted() { return termsAccepted; }
+    public void setTermsAccepted(boolean termsAccepted) { this.termsAccepted = termsAccepted; }
+
+    public String getNote() { return note; }
+    public void setNote(String note) { this.note = note; }
+
+    public String getExtras() { return extras; }
+    public void setExtras(String extras) { this.extras = extras; }
+
+    public String getContactName() { return contactName; }
+    public void setContactName(String contactName) { this.contactName = contactName; }
+
+    public String getContactPhone() { return contactPhone; }
+    public void setContactPhone(String contactPhone) { this.contactPhone = contactPhone; }
+
+    public String getContactEmail() { return contactEmail; }
+    public void setContactEmail(String contactEmail) { this.contactEmail = contactEmail; }
+
+    public String getContactLicense() { return contactLicense; }
+    public void setContactLicense(String contactLicense) { this.contactLicense = contactLicense; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

@@ -1,7 +1,7 @@
 package com.carrenting.car_renting.service;
 
 import com.carrenting.car_renting.dao.userdao;
-import com.carrenting.car_renting.exception.ResourceNotFoundException;
+import com.carrenting.car_renting.exception.resourcenotfoundexception;
 import com.carrenting.car_renting.model.owner;
 import com.carrenting.car_renting.model.renter;
 import com.carrenting.car_renting.model.role;
@@ -13,6 +13,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -21,7 +22,7 @@ import java.util.regex.Pattern;
 
 @Service
 @Transactional(readOnly = true)
-public class UserServiceImpl implements UserService {
+public class userserviceimpl implements userservice {
 
     private static final int MAX_NAME_LENGTH = 100;
     private static final int MAX_EMAIL_LENGTH = 100;
@@ -37,7 +38,7 @@ public class UserServiceImpl implements UserService {
     private final userdao userDao;
     private final passwordutil passwordUtil;
 
-    public UserServiceImpl(userdao userDao, passwordutil passwordUtil) {
+    public userserviceimpl(userdao userDao, passwordutil passwordUtil) {
         this.userDao = userDao;
         this.passwordUtil = passwordUtil;
     }
@@ -55,13 +56,13 @@ public class UserServiceImpl implements UserService {
     @Override
     public user getUserById(Integer id) {
         return userDao.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "id", id));
+                .orElseThrow(() -> new resourcenotfoundexception("User", "id", id));
     }
 
     @Override
     public user getUserByEmail(String email) {
         return userDao.findByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
+                .orElseThrow(() -> new resourcenotfoundexception("User", "email", email));
     }
 
     @Override
@@ -76,10 +77,12 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public void deleteUser(Integer id) {
         if (!userDao.existsById(id)) {
-            throw new ResourceNotFoundException("User", "id", id);
+            throw new resourcenotfoundexception("User", "id", id);
         }
         userDao.deleteById(id);
     }
+
+    // ---- Logic bổ sung phục vụ API đăng ký, hồ sơ & đổi mật khẩu ----
 
     @Override
     @Transactional
@@ -101,7 +104,7 @@ public class UserServiceImpl implements UserService {
             errors.put("phoneNumber", PHONE_MESSAGE);
         }
 
-        String passwordError = passwordUtil.checkPolicy(rawPassword);
+        String passwordError = checkPolicy(rawPassword);
         if (passwordError != null) {
             errors.put("password", passwordError);
         }
@@ -137,7 +140,6 @@ public class UserServiceImpl implements UserService {
         try {
             return userDao.saveAndFlush(created);
         } catch (DataIntegrityViolationException ex) {
-            // lost a race with a concurrent registration (unique constraint on email / phone)
             throw new DuplicateUserException(Map.of("account", "Email or phone number is already registered."));
         }
     }
@@ -197,7 +199,7 @@ public class UserServiceImpl implements UserService {
         }
         if (emailChanged) {
             existing.setEmail(newEmail);
-            existing.setEmailVerified(false); // a new address has to be verified again
+            existing.setEmailVerified(false);
         }
         if (phoneChanged) {
             existing.setPhoneNumber(newPhone);
@@ -219,7 +221,7 @@ public class UserServiceImpl implements UserService {
             throw new InvalidPasswordException("Current password is incorrect.");
         }
 
-        String policyError = passwordUtil.checkPolicy(newPassword);
+        String policyError = checkPolicy(newPassword);
         if (policyError != null) {
             throw new ValidationException(Map.of("newPassword", policyError));
         }
@@ -232,7 +234,20 @@ public class UserServiceImpl implements UserService {
         userDao.save(existing);
     }
 
-    // ---- helpers ----
+    /** Returns an error message, or null if the password is acceptable. */
+    private static String checkPolicy(String password) {
+        if (password == null || password.length() < 8) {
+            return "Password must be at least 8 characters.";
+        }
+        // BCrypt only uses the first 72 bytes
+        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            return "Password is too long (max 72 bytes).";
+        }
+        if (password.chars().noneMatch(Character::isLetter) || password.chars().noneMatch(Character::isDigit)) {
+            return "Password must contain at least one letter and one digit.";
+        }
+        return null;
+    }
 
     private static String normalizeEmail(String email) {
         return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
@@ -245,7 +260,6 @@ public class UserServiceImpl implements UserService {
                 && EMAIL_PATTERN.matcher(email).matches();
     }
 
-    /** Strips spaces, dots, dashes and brackets. Returns null if the result is not 8-15 digits (optional leading +). */
     private static String normalizePhone(String phoneNumber) {
         if (phoneNumber == null) {
             return null;
@@ -254,7 +268,6 @@ public class UserServiceImpl implements UserService {
         return PHONE_PATTERN.matcher(cleaned).matches() ? cleaned : null;
     }
 
-    /** Blank means RENTER. Only RENTER and OWNER may self-register; anything else returns null. */
     private static role parseSelfServiceRole(String requestedRole) {
         if (requestedRole == null || requestedRole.isBlank()) {
             return role.RENTER;

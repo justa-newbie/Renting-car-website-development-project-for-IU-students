@@ -2,7 +2,7 @@ package com.carrenting.car_renting.service;
 
 import com.carrenting.car_renting.dao.renterdao;
 import com.carrenting.car_renting.dao.userdao;
-import com.carrenting.car_renting.exception.ResourceNotFoundException;
+import com.carrenting.car_renting.exception.resourcenotfoundexception;
 import com.carrenting.car_renting.model.renter;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -14,13 +14,13 @@ import java.util.List;
 
 @Service
 @Transactional(readOnly = true)
-public class RenterServiceImpl implements RenterService {
+public class renterserviceimpl implements renterservice {
 
     private final renterdao renterDao;
     private final userdao userDao;
     private final PasswordEncoder passwordEncoder;
 
-    public RenterServiceImpl(renterdao renterDao, userdao userDao, PasswordEncoder passwordEncoder) {
+    public renterserviceimpl(renterdao renterDao, userdao userDao, PasswordEncoder passwordEncoder) {
         this.renterDao = renterDao;
         this.userDao = userDao;
         this.passwordEncoder = passwordEncoder;
@@ -39,7 +39,7 @@ public class RenterServiceImpl implements RenterService {
     @Override
     public renter getRenterById(Integer id) {
         return renterDao.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Renter", "id", id));
+                .orElseThrow(() -> new resourcenotfoundexception("Renter", "id", id));
     }
 
     @Override
@@ -70,7 +70,7 @@ public class RenterServiceImpl implements RenterService {
     @Transactional
     public void deleteRenter(Integer id) {
         if (!renterDao.existsById(id)) {
-            throw new ResourceNotFoundException("Renter", "id", id);
+            throw new resourcenotfoundexception("Renter", "id", id);
         }
         renterDao.deleteById(id);
     }

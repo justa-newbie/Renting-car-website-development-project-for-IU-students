@@ -48,7 +48,7 @@ export function AccountLayout() {
 
 export function Profile() {
   const { t } = useI18n()
-  const { user, updateProfile } = useAuth()
+  const { user, updateProfile, changePassword } = useAuth()
   const toast = useToast()
   const [f, setF] = useState({ name: user.name, phone: user.phone, license: user.license || '' })
   const [pw, setPw] = useState({ old: '', next: '', confirm: '' })
@@ -56,7 +56,7 @@ export function Profile() {
   const [pwErr, setPwErr] = useState({})
   useDocTitle(t('Hồ sơ của tôi', 'My profile'))
 
-  const save = (e) => {
+  const save = async (e) => {
     e.preventDefault()
     const x = {}
     if (f.name.trim().length < 2) x.name = t('Nhập họ tên', 'Enter your name')
@@ -64,21 +64,29 @@ export function Profile() {
     if (f.license && !/^\d{9,12}$/.test(f.license.replace(/\s/g, ''))) x.license = t('GPLX gồm 9-12 số', 'Licence has 9-12 digits')
     setErr(x)
     if (Object.keys(x).length) return
-    updateProfile(f)
-    toast(t('Đã cập nhật hồ sơ', 'Profile updated'))
+    try {
+      await updateProfile(f)
+      toast(t('Đã cập nhật hồ sơ', 'Profile updated'))
+    } catch (error) {
+      toast(error.message || t('Cập nhật hồ sơ thất bại', 'Failed to update profile'), 'error')
+    }
   }
 
-  const changePw = (e) => {
+  const changePw = async (e) => {
     e.preventDefault()
     const x = {}
-    if (pw.old !== user.password) x.old = t('Mật khẩu hiện tại không đúng', 'Current password is wrong')
+    if (!pw.old) x.old = t('Nhập mật khẩu hiện tại', 'Enter current password')
     if (pw.next.length < 6) x.next = t('Ít nhất 6 ký tự', 'At least 6 characters')
     if (pw.confirm !== pw.next) x.confirm = t('Không khớp', 'Does not match')
     setPwErr(x)
     if (Object.keys(x).length) return
-    updateProfile({ password: pw.next })
-    setPw({ old: '', next: '', confirm: '' })
-    toast(t('Đã đổi mật khẩu', 'Password changed'))
+    try {
+      await changePassword(pw.old, pw.next)
+      setPw({ old: '', next: '', confirm: '' })
+      toast(t('Đã đổi mật khẩu', 'Password changed'))
+    } catch (error) {
+      setPwErr({ old: error.message || t('Mật khẩu hiện tại không đúng', 'Current password is wrong') })
+    }
   }
 
   const card = 'rounded-3xl border border-line bg-surface p-6'
@@ -123,11 +131,15 @@ export function MyBookings() {
   const tabs = ['all', ...Object.keys(BOOKING_STATUS)]
   const count = (k) => (k === 'all' ? mine.length : mine.filter((b) => b.status === k).length)
 
-  const doCancel = (b) => {
+  const doCancel = async (b) => {
     // Hủy muộn (< 24h trước ngày nhận) tính phí 20%
     const late = b.from <= addDays(todayISO(), 1)
-    updateBooking(b.id, { status: 'cancelled', paymentStatus: b.paymentStatus === 'paid' ? 'refunded' : b.paymentStatus })
-    toast(late ? t('Đã hủy đơn. Phí hủy 20% sẽ được trừ khi hoàn tiền.', 'Cancelled. A 20% fee applies to the refund.') : t('Đã hủy đơn miễn phí', 'Cancelled free of charge'), 'info')
+    try {
+      await updateBooking(b.id, { status: 'cancelled', paymentStatus: b.paymentStatus === 'paid' ? 'refunded' : b.paymentStatus })
+      toast(late ? t('Đã hủy đơn. Hủy trong vòng 24 giờ: nhân viên sẽ liên hệ về phí hủy 20%.', 'Cancelled. Within 24h of pickup: our staff will contact you about the 20% fee.') : t('Đã hủy đơn miễn phí', 'Cancelled free of charge'), 'info')
+    } catch (error) {
+      toast(error.message || t('Không thể hủy đơn', 'Could not cancel booking'), 'error')
+    }
   }
 
   return (
@@ -172,7 +184,7 @@ export function MyBookings() {
           <div className="divide-y divide-line text-sm">
             {[
               [t('Xe', 'Car'), (() => { const c = getCar(detail.carId); return c ? `${c.brand} ${c.model} ${c.year}` : '—' })()],
-              [t('Thời gian', 'Period'), `${fmtDate(detail.from, lang)} → ${fmtDate(detail.to, lang)} (${detail.days} ${t('ngày', 'days')})`],
+              [t('Thời gian', 'Period'), `${fmtDate(detail.from, lang)} → ${fmtDate(detail.to, lang)} (${detail.days} ${t('ngày', 'days')})${detail.actualKm != null ? ` · ${detail.actualKm} km${detail.kmFee ? ` (${t('phụ trội', 'extra')} ${money(detail.kmFee)})` : ''}` : detail.kmIncluded ? ` · ${t('gồm', 'incl.')} ${detail.kmIncluded} km` : ''}`],
               [t('Nhận xe tại', 'Pickup'), detail.pickup],
               [t('Hình thức', 'Type'), detail.withDriver ? t('Có tài xế', 'Chauffeur') : t('Tự lái', 'Self-drive')],
               [t('Dịch vụ thêm', 'Extras'), detail.extras.length ? detail.extras.map((id) => l(EXTRAS.find((e) => e.id === id))).join(', ') : '—'],

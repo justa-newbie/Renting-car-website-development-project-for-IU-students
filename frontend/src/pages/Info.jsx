@@ -17,6 +17,7 @@ import { CarCutout, CountUp, ShowroomBackdrop } from '@/components/Showroom'
 
 export function About() {
   const { t } = useI18n()
+  const { publicCars } = useStore()
   useDocTitle(t('Giới thiệu', 'About'))
   const values = [
     { icon: Target, title: t('Sứ mệnh', 'Mission'), text: t('Giúp việc thuê xe trở nên đơn giản, minh bạch và an toàn cho mọi người, đặc biệt là sinh viên.', 'Make renting a car simple, transparent and safe for everyone, especially students.') },
@@ -25,13 +26,12 @@ export function About() {
     { icon: Handshake, title: t('Đối tác', 'Partners'), text: t('Kết nối chủ xe và người thuê, tạo thu nhập cho cộng đồng.', 'Connecting owners and renters to create income for the community.') },
   ]
   const team = [
-    ['Nguyễn Minh Anh', t('Trưởng nhóm / Backend', 'Team lead / Backend')],
-    ['Trần Quốc Bảo', t('Backend', 'Backend')],
-    ['Bạn (Frontend)', t('Frontend / UI-UX', 'Frontend / UI-UX')],
-    ['Lê Thị Hạnh', t('Kiểm thử / Tài liệu', 'QA / Docs')],
+    ['Vũ Bảo', t('Frontend / UI-UX', 'Frontend / UI-UX')],
+    ['Nguyễn Duy Phước', t('Backend', 'Backend')],
+    ['Nguyễn Hữu Thụy', t('Backend / Database', 'Backend / Database')],
   ]
   const stats = [
-    [24, 0, '+', t('Dòng xe', 'Vehicles')],
+    [publicCars.length, 0, '', t('Dòng xe', 'Vehicles')],
     [4, 0, '', t('Thành phố', 'Cities')],
     [12.5, 1, 'K+', t('Khách hàng', 'Customers')],
     [4.9, 1, '/5', t('Đánh giá', 'Rating')],
@@ -80,7 +80,7 @@ export function About() {
 
       <section className="mt-24">
         <SectionTitle eyebrow={t('Đội ngũ', 'Team')} title={t('Những người xây dựng IUDrive', 'The people behind IUDrive')} />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mx-auto grid max-w-4xl gap-4 sm:grid-cols-3">
           {team.map(([n, r]) => (
             <div key={n} className="group overflow-hidden rounded-3xl border border-line bg-surface text-center transition duration-300 hover:-translate-y-2 hover:shadow-soft">
               <div className="relative h-24 overflow-hidden"><ShowroomBackdrop ghost="" /></div>
@@ -196,7 +196,7 @@ export function Contact() {
 
 export function Credits() {
   const { t } = useI18n()
-  const { cars } = useStore()
+  const { publicCars: cars } = useStore()
   useDocTitle(t('Nguồn ảnh', 'Image credits'))
   const rows = Object.entries(imageCredits)
   return (

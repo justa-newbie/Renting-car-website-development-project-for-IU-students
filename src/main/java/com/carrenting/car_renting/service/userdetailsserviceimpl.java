@@ -14,11 +14,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 @Service
-public class UserDetailsServiceImpl implements UserDetailsService {
+public class userdetailsserviceimpl implements UserDetailsService {
 
     private final userdao userDao;
 
-    public UserDetailsServiceImpl(userdao userDao) {
+    public userdetailsserviceimpl(userdao userDao) {
         this.userDao = userDao;
     }
 

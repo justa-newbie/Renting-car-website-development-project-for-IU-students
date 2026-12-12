@@ -18,7 +18,7 @@ import { cx, fmtDate, money, moneyShort, seatGroup } from '@/lib/format'
 
 export default function Home() {
   const { t, l, lang } = useI18n()
-  const { cars, coupons } = useStore()
+  const { publicCars: cars, coupons } = useStore()
   const toast = useToast()
   const [faq, setFaq] = useState(0)
   useDocTitle('')
@@ -55,7 +55,7 @@ export default function Home() {
         <div className="container-x relative grid items-center gap-6 pb-10 pt-10 lg:grid-cols-[1fr_1.1fr] lg:pb-16 lg:pt-16">
           <div className="animate-fade-up relative z-10">
             <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold">
-              <span className="size-2 rounded-full bg-emerald-500" />{t('Hơn 24 dòng xe sẵn sàng hôm nay', '24+ vehicles ready today')}
+              <span className="size-2 rounded-full bg-emerald-500" />{t(`${cars.length} dòng xe sẵn sàng cho thuê`, `${cars.length} vehicles ready to rent`)}
             </span>
             <h1 className="mt-5 text-4xl font-extrabold leading-[1.12] tracking-tight sm:text-5xl">
               {t('Hành trình của bạn,', 'Your journey,')}<br />
@@ -70,7 +70,7 @@ export default function Home() {
               <Button as={Link} to="/about" variant="outline" size="lg">{t('Tìm hiểu thêm', 'Learn more')}</Button>
             </div>
             <div className="mt-9 flex gap-8">
-              {[[cars.length, 0, '+', t('Dòng xe', 'Vehicles')], [12.5, 1, 'K+', t('Khách hàng', 'Customers')], [30, 0, 'K+', t('Chuyến đi', 'Trips')]].map(([n, dec, suffix, label]) => (
+              {[[cars.length, 0, '', t('Dòng xe', 'Vehicles')], [12.5, 1, 'K+', t('Khách hàng', 'Customers')], [30, 0, 'K+', t('Chuyến đi', 'Trips')]].map(([n, dec, suffix, label]) => (
                 <div key={label}>
                   <p className="text-2xl font-extrabold"><CountUp to={n} decimals={dec} suffix={suffix} /></p>
                   <p className="text-sm text-muted">{label}</p>

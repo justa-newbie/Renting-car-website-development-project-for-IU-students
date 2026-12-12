@@ -19,7 +19,7 @@ export const FAQS = [
   },
   {
     q: { vi: 'Giới hạn quãng đường và phụ phí như thế nào?', en: 'What are the mileage limits and extra fees?' },
-    a: { vi: 'Xe tự lái có giới hạn 300 km/ngày, vượt mức tính 3.000đ/km. Xe có tài xế tính theo lịch trình đã thỏa thuận; phát sinh ngoài lịch trình sẽ báo giá trước.', en: 'Self-drive cars include 300 km/day, extra km cost 3,000 VND. Chauffeur rentals follow the agreed itinerary; extras are quoted in advance.' },
+    a: { vi: 'Giá thuê theo ngày đã gồm sẵn số km: xe 4-7 chỗ 300 km/ngày, xe 16-45 chỗ 200 km/ngày. Số km được cộng theo số ngày thuê; đi vượt mới tính thêm theo giá mỗi km ghi ở trang xe, thu khi trả xe.', en: 'The daily price includes distance: 300 km/day for 4-7 seats, 200 km/day for 16-45 seats. The allowance adds up over the rental; only extra km are charged at the per-km rate shown on the car page, collected at return.' },
   },
   {
     q: { vi: 'Thanh toán bằng cách nào?', en: 'How can I pay?' },

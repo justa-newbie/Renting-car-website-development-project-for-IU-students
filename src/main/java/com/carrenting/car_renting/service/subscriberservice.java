@@ -1,6 +1,6 @@
 package com.carrenting.car_renting.service;
 
-public interface SubscriberService {
+public interface subscriberservice {
 
     /** Returns false if the email was already subscribed. */
     boolean subscribe(String email);

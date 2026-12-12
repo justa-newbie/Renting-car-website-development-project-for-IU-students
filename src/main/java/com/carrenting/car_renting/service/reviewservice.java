@@ -1,17 +1,17 @@
 package com.carrenting.car_renting.service;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-public interface ReviewService {
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
+public interface reviewservice {
 
     /**
-     * @throws com.carrenting.car_renting.exception.ResourceNotFoundException if the car does not exist
+     * @throws com.carrenting.car_renting.exception.resourcenotfoundexception if the car does not exist
      */
     Page<ReviewView> getReviewsForCar(Integer carId, Pageable pageable);
 
@@ -22,7 +22,7 @@ public interface ReviewService {
      * @throws ValidationException      invalid rating / comment, or the booking belongs to another car (400)
      * @throws NotEligibleException     no completed booking to review (403)
      * @throws DuplicateReviewException the booking already has a review (409)
-     * @throws com.carrenting.car_renting.exception.ResourceNotFoundException car or booking not found (404)
+     * @throws com.carrenting.car_renting.exception.resourcenotfoundexception car or booking not found (404)
      */
     ReviewView createReview(Integer carId, Integer renterUserId, Integer bookingId, Integer rating, String comment);
 

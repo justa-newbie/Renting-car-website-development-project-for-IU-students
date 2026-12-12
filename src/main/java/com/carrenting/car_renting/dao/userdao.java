@@ -1,4 +1,3 @@
-// dao/userdao.java
 package com.carrenting.car_renting.dao;
 
 import com.carrenting.car_renting.model.user;
@@ -10,6 +9,7 @@ import java.util.Optional;
 
 @Repository
 public interface userdao extends JpaRepository<user, Integer> {
+
     Optional<user> findByEmail(String email);
 
     Optional<user> findByPhoneNumber(String phoneNumber);

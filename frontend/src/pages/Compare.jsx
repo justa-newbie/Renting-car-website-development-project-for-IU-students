@@ -11,7 +11,7 @@ import { money } from '@/lib/format'
 
 export default function Compare() {
   const { t, l } = useI18n()
-  const { compare, getCar, toggleCompare, clearCompare, ratingOf, cars } = useStore()
+  const { compare, getCar, toggleCompare, clearCompare, ratingOf, publicCars: cars } = useStore()
   useDocTitle(t('So sánh xe', 'Compare cars'))
   const list = compare.map(getCar).filter(Boolean)
 
@@ -29,6 +29,8 @@ export default function Compare() {
   }
   const rows = [
     [t('Giá / ngày', 'Price / day'), (c) => money(c.pricePerDay), (c) => c.pricePerDay === best((x) => x.pricePerDay)],
+    [t('Km gồm / ngày', 'Included km / day'), (c) => (c.kmLimit ? `${c.kmLimit} km` : t('Không giới hạn', 'Unlimited'))],
+    [t('Giá km vượt', 'Extra km price'), (c) => (c.kmLimit ? `${money(c.pricePerKm)}/km` : '—')],
     [t('Số chỗ', 'Seats'), (c) => c.seats],
     [t('Hộp số', 'Transmission'), (c) => l(TRANSMISSIONS[c.transmission])],
     [t('Nhiên liệu', 'Fuel'), (c) => l(FUELS[c.fuel])],

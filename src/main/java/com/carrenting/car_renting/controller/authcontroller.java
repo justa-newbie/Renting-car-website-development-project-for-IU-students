@@ -1,13 +1,33 @@
 package com.carrenting.car_renting.controller;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.carrenting.car_renting.dao.ownerdao;
+import com.carrenting.car_renting.dao.renterdao;
 import com.carrenting.car_renting.dao.userdao;
-import com.carrenting.car_renting.exception.ResourceNotFoundException;
 import com.carrenting.car_renting.filter.authfilter;
+import com.carrenting.car_renting.model.admin;
+import com.carrenting.car_renting.model.owner;
+import com.carrenting.car_renting.model.renter;
 import com.carrenting.car_renting.model.user;
-import com.carrenting.car_renting.service.UserService;
 import com.carrenting.car_renting.util.cookieutil;
 import com.carrenting.car_renting.util.logintracker;
 import com.carrenting.car_renting.util.passwordutil;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -16,16 +36,6 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.validation.BindingResult;
-import org.springframework.validation.FieldError;
-import org.springframework.web.bind.annotation.*;
-
-import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -34,19 +44,22 @@ public class authcontroller {
     private static final String AUTH_ROLE_COOKIE = "AUTH_ROLE";
 
     private final userdao userDao;
-    private final UserService userService;
+    private final renterdao renterDao;
+    private final ownerdao ownerDao;
     private final passwordutil passwordUtil;
     private final logintracker loginTracker;
     private final cookieutil cookieUtil;
 
     public authcontroller(
             userdao userDao,
-            UserService userService,
+            renterdao renterDao,
+            ownerdao ownerDao,
             passwordutil passwordUtil,
             logintracker loginTracker,
             cookieutil cookieUtil) {
         this.userDao = userDao;
-        this.userService = userService;
+        this.renterDao = renterDao;
+        this.ownerDao = ownerDao;
         this.passwordUtil = passwordUtil;
         this.loginTracker = loginTracker;
         this.cookieUtil = cookieUtil;
@@ -55,6 +68,7 @@ public class authcontroller {
     public record registerrequest(
             @NotBlank(message = "Full name is required.")
             @Size(max = 100, message = "Full name must be at most 100 characters.")
+            @JsonAlias("name")
             String fullName,
 
             @NotBlank(message = "Email is required.")
@@ -64,33 +78,15 @@ public class authcontroller {
 
             @NotBlank(message = "Phone number is required.")
             @Pattern(regexp = "^[+0-9 .()-]{8,25}$", message = "Phone number is not valid.")
+            @JsonAlias("phone")
             String phoneNumber,
 
             @NotBlank(message = "Password is required.")
-            @Size(max = 128, message = "Password is too long.")
+            @Size(min = 6, max = 128, message = "Password must be between 6 and 128 characters.")
             String password,
 
+            // "owner" = chủ xe, còn lại là người thuê
             String role) {
-    }
-
-    @PostMapping("/register")
-    public ResponseEntity<?> register(
-            @Valid @RequestBody registerrequest body,
-            BindingResult bindingResult) {
-        if (bindingResult.hasErrors()) {
-            return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validation failed.",
-                    toFieldErrors(bindingResult));
-        }
-        try {
-            user created = userService.register(
-                    body.fullName(), body.email(), body.phoneNumber(), body.password(), body.role());
-            return ResponseEntity.status(HttpStatus.CREATED).body(UserService.UserProfile.from(created));
-        } catch (UserService.ValidationException ex) {
-            return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validation failed.", ex.getFieldErrors());
-        } catch (UserService.DuplicateUserException ex) {
-            return error(HttpStatus.CONFLICT, "DUPLICATE_USER",
-                    "Email or phone number is already registered.", ex.getFieldErrors());
-        }
     }
 
     @PostMapping("/login")
@@ -105,7 +101,7 @@ public class authcontroller {
         if (rawEmail == null || rawEmail.isBlank() || password == null || password.isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Email and password are required."));
         }
-        // normalized so the lockout counter cannot be bypassed by changing the letter case
+
         String email = rawEmail.trim().toLowerCase();
 
         if (loginTracker.isBlocked(email)) {
@@ -125,20 +121,23 @@ public class authcontroller {
 
         if (!foundUser.isActive()) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("error", "Account is deactivated."));
+                    .body(Map.of(
+                            "code", "ACCOUNT_BLOCKED",
+                            "error", "Account is deactivated.",
+                            "message", "Account is deactivated."
+                    ));
         }
 
         loginTracker.recordSuccess(email);
         foundUser.setLastLogin(LocalDateTime.now());
         userDao.save(foundUser);
 
-        // ADMIN / RENTER / OWNER, as stored in users.role
-        String resolvedRole = UserService.roleName(foundUser);
+        String resolvedRole = roleOf(foundUser);
 
         boolean hadSession = request.getSession(false) != null;
         HttpSession session = request.getSession(true);
         if (hadSession) {
-            request.changeSessionId(); // prevents session fixation
+            request.changeSessionId();
         }
         session.setAttribute(authfilter.SESSION_USER_ID, foundUser.getUserId());
         session.setAttribute(authfilter.SESSION_USER_EMAIL, foundUser.getEmail());
@@ -151,7 +150,66 @@ public class authcontroller {
                 "userId", foundUser.getUserId(),
                 "fullName", foundUser.getFullName(),
                 "email", foundUser.getEmail(),
-                "role", resolvedRole
+                "role", resolvedRole,
+                "user", toUserDto(foundUser)
+        ));
+    }
+
+    @PostMapping("/register")
+    public ResponseEntity<?> register(
+            @Valid @RequestBody registerrequest body,
+            BindingResult bindingResult,
+            HttpServletRequest request,
+            HttpServletResponse response) {
+
+        if (bindingResult.hasErrors()) {
+            return error(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validation failed.",
+                    toFieldErrors(bindingResult));
+        }
+
+        String normalizedEmail = body.email().trim().toLowerCase();
+        String normalizedPhone = body.phoneNumber().trim();
+
+        if (userDao.existsByEmail(normalizedEmail)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                    "code", "EMAIL_EXISTS",
+                    "message", "Email is already registered."
+            ));
+        }
+        if (userDao.existsByPhoneNumber(normalizedPhone)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                    "code", "PHONE_EXISTS",
+                    "message", "Phone number is already registered."
+            ));
+        }
+
+        boolean wantsOwner = "owner".equalsIgnoreCase(body.role());
+        user newUser = wantsOwner ? new owner() : new renter();
+        newUser.setFullName(body.fullName().trim());
+        newUser.setEmail(normalizedEmail);
+        newUser.setPhoneNumber(normalizedPhone);
+        newUser.setPasswordHash(passwordUtil.hashPassword(body.password()));
+        newUser.setActive(true);
+        user saved = wantsOwner ? ownerDao.save((owner) newUser) : renterDao.save((renter) newUser);
+        String savedRole = roleOf(saved);
+
+        boolean hadSession = request.getSession(false) != null;
+        HttpSession session = request.getSession(true);
+        if (hadSession) {
+            request.changeSessionId();
+        }
+        session.setAttribute(authfilter.SESSION_USER_ID, saved.getUserId());
+        session.setAttribute(authfilter.SESSION_USER_EMAIL, saved.getEmail());
+        session.setAttribute(authfilter.SESSION_USER_ROLE, savedRole);
+        cookieUtil.addCookie(response, AUTH_ROLE_COOKIE, savedRole, 3600, true);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
+                "message", "Registration successful",
+                "userId", saved.getUserId(),
+                "fullName", saved.getFullName(),
+                "email", saved.getEmail(),
+                "role", savedRole,
+                "user", toUserDto(saved)
         ));
     }
 
@@ -166,33 +224,62 @@ public class authcontroller {
         return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
     }
 
-    /**
-     * Same shape as before (userId, email, role) plus fullName and the other profile fields.
-     * The values come from the database, so a deleted or deactivated account ends its session here.
-     */
     @GetMapping("/me")
     public ResponseEntity<?> currentUser(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         Object sessionUserId = (session == null) ? null : session.getAttribute(authfilter.SESSION_USER_ID);
-        if (!(sessionUserId instanceof Integer)) {
-            return error(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Not logged in.", null);
+        if (!(sessionUserId instanceof Integer userId)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Not logged in.", "message", "Not logged in."));
         }
-        try {
-            user found = userService.getUserById((Integer) sessionUserId);
-            if (!found.isActive()) {
-                session.invalidate();
-                return error(HttpStatus.FORBIDDEN, "ACCOUNT_DEACTIVATED", "Account is deactivated.", null);
-            }
-            return ResponseEntity.ok(UserService.UserProfile.from(found));
-        } catch (ResourceNotFoundException ex) {
+        user foundUser = userDao.findById(userId).orElse(null);
+        if (foundUser == null) {
             session.invalidate();
-            return error(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Not logged in.", null);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Not logged in.", "message", "Not logged in."));
         }
+        if (!foundUser.isActive()) {
+            session.invalidate();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of(
+                            "code", "ACCOUNT_DEACTIVATED",
+                            "error", "Account is deactivated.",
+                            "message", "Account is deactivated."
+                    ));
+        }
+        Map<String, Object> dto = toUserDto(foundUser);
+        return ResponseEntity.ok(Map.of(
+                "userId", foundUser.getUserId(),
+                "email", foundUser.getEmail(),
+                "role", session.getAttribute(authfilter.SESSION_USER_ROLE),
+                "user", dto
+        ));
     }
 
-    // ---- helpers ----
+    /** Vai trò lưu trong session: ADMIN, OWNER hoặc USER (người thuê). */
+    public static String roleOf(user u) {
+        if (u instanceof admin) return "ADMIN";
+        if (u instanceof owner) return "OWNER";
+        return "USER";
+    }
 
-    /** {status, code, message, timestamp, fieldErrors} plus the legacy "error" key used by the filters and login. */
+    public static Map<String, Object> toUserDto(user u) {
+        Map<String, Object> dto = new LinkedHashMap<>();
+        dto.put("id", u.getUserId());
+        dto.put("name", u.getFullName());
+        dto.put("email", u.getEmail());
+        dto.put("phone", u.getPhoneNumber());
+        dto.put("role", roleOf(u).toLowerCase());
+        dto.put("blocked", !u.isActive());
+        String license = "";
+        if (u instanceof renter r && r.getDriverLicense() != null) {
+            license = r.getDriverLicense().getLicenseNumber();
+        }
+        dto.put("license", license);
+        dto.put("createdAt", u.getCreatedAt() != null ? u.getCreatedAt().toLocalDate().toString() : null);
+        return dto;
+    }
+
     private static ResponseEntity<Map<String, Object>> error(
             HttpStatus status, String code, String message, Map<String, String> fieldErrors) {
         Map<String, Object> body = new LinkedHashMap<>();

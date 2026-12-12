@@ -1,7 +1,10 @@
 package com.carrenting.car_renting.dao;
 
-import com.carrenting.car_renting.model.booking;
-import jakarta.persistence.LockModeType;
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,13 +13,14 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDateTime;
-import java.util.Collection;
-import java.util.List;
-import java.util.Optional;
+import com.carrenting.car_renting.model.booking;
+
+import jakarta.persistence.LockModeType;
 
 @Repository
 public interface bookingdao extends JpaRepository<booking, Integer> {
+
+    Optional<booking> findByBookingCode(String bookingCode);
 
     List<booking> findAllByOrderByCreatedAtDesc();
 
@@ -30,55 +34,42 @@ public interface bookingdao extends JpaRepository<booking, Integer> {
 
     List<booking> findByCar_CarId(Integer carId);
 
-    // ---- overlap checks (two variants exist in the repo; keep whichever bookingcontroller uses) ----
-
-    // Derived variant: existing.start < requestedEnd AND existing.end > requestedStart
-    boolean existsByCar_CarIdAndStatusInAndStartDatetimeLessThanAndEndDatetimeGreaterThan(
-            Integer carId,
-            Collection<String> statuses,
-            LocalDateTime requestedEnd,
-            LocalDateTime requestedStart);
-
     @Query("""
             SELECT COUNT(b) > 0 FROM booking b
             WHERE b.car.carId = :carId
-              AND b.status IN :statuses
-              AND b.startDatetime < :requestedEnd
-              AND b.endDatetime > :requestedStart
+              AND b.status IN ('PENDING', 'CONFIRMED', 'ONGOING')
+              AND b.startDate < :endDate
+              AND b.endDate > :startDate
             """)
     boolean existsOverlappingBooking(
             @Param("carId") Integer carId,
-            @Param("statuses") Collection<String> statuses,
-            @Param("requestedStart") LocalDateTime requestedStart,
-            @Param("requestedEnd") LocalDateTime requestedEnd);
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate);
 
-    // ---- new: busy dates for GET /api/cars/{id}/busy-dates ----
+    // ---- busy dates & review eligibility ----
 
-    // Bookings of a car in the given statuses that intersect the window [windowStart, windowEnd)
-    List<booking> findByCar_CarIdAndStatusInAndEndDatetimeGreaterThanAndStartDatetimeLessThanOrderByStartDatetimeAsc(
+    List<booking> findByCar_CarIdAndStatusInAndEndDateGreaterThanAndStartDateLessThanOrderByStartDateAsc(
             Integer carId,
             Collection<String> statuses,
-            LocalDateTime windowStart,
-            LocalDateTime windowEnd);
+            LocalDate windowStart,
+            LocalDate windowEnd);
 
-    // ---- new: review eligibility for POST /api/cars/{id}/reviews ----
-
-    List<booking> findByRenter_UserIdAndCar_CarIdAndStatusOrderByEndDatetimeDesc(
+    List<booking> findByRenter_UserIdAndCar_CarIdAndStatusOrderByEndDateDesc(
             Integer userId,
             Integer carId,
             String status);
 
-    // ---- driver assignment ----
+    // ---- driver assignment (for PATCH /api/bookings/admin/{id}/driver & DriverService) ----
 
     boolean existsByDriverId(Integer driverId);
 
     boolean existsByDriverIdAndStatusIn(Integer driverId, Collection<String> statuses);
 
-    boolean existsByDriverIdAndStatusInAndStartDatetimeLessThanAndEndDatetimeGreaterThanAndBookingIdNot(
+    boolean existsByDriverIdAndStatusInAndStartDateLessThanAndEndDateGreaterThanAndBookingIdNot(
             Integer driverId,
             Collection<String> statuses,
-            LocalDateTime requestedEnd,
-            LocalDateTime requestedStart,
+            LocalDate requestedEnd,
+            LocalDate requestedStart,
             Integer bookingId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

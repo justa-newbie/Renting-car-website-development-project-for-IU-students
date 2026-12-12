@@ -11,15 +11,18 @@ import java.util.Optional;
 
 @Repository
 public interface cardao extends JpaRepository<car, Integer> {
-    List<car> findByOwner_UserId(Integer userId);
 
-    Optional<car> findByLicensePlate(String licensePlate);
+    Optional<car> findByPlate(String plate);
+
+    boolean existsByPlate(String plate);
+
+    List<car> findByOwner_UserId(Integer userId);
 
     List<car> findByStatus(String status);
 
     Page<car> findByStatus(String status, Pageable pageable);
 
-    boolean existsByLicensePlate(String licensePlate);
+    Page<car> findByCityIgnoreCase(String city, Pageable pageable);
 
-    boolean existsByLicensePlateAndCarIdNot(String licensePlate, Integer carId);
+    Page<car> findByTypeIgnoreCase(String type, Pageable pageable);
 }
