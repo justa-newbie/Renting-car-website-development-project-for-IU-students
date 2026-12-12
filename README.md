@@ -57,6 +57,18 @@ npm run dev
 
 Open http://localhost:5173. Vite forwards `/api` to the backend on port 8080.
 
+## Demo mode (no backend)
+
+If the frontend cannot reach the backend (for example on a static host like Netlify), it switches to demo mode by itself:
+
+- A strip at the top of the page says the site is in demo mode.
+- `src/services/demo.js` answers the same API calls in the browser, with the same JSON shape as Spring Boot.
+- The starting data is a snapshot of the real database (`src/services/demo-data.json`): 24 cars, 11 accounts, 46 bookings, 5 promo codes. Booking dates move with today's date.
+- Changes are saved in the browser's localStorage. The "Reset" button in the strip restores the snapshot.
+- The demo accounts below work in demo mode too.
+
+When the backend is running, the site uses the real database and demo mode stays off. Set `VITE_DEMO=true` or `VITE_DEMO=false` to force it.
+
 ## Demo accounts
 
 | Role | Email | Password |
@@ -80,6 +92,7 @@ The login page also has buttons that fill these in.
 
 ## Known limitations
 
+- The public Netlify site has no backend, so it runs in demo mode: data is saved per browser, not in MySQL.
 - Drivers, reviews, favorites, car comparison, the contact form and the newsletter still keep their data in the browser (localStorage). The backend has endpoints for some of them, but the frontend does not call them yet.
 - Payment is not connected to a real gateway: the renter picks a method (cash, bank transfer, MoMo, card) and the payment status is updated by the owner or admin.
 

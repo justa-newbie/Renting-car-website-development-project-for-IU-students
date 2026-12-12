@@ -10,6 +10,7 @@ import { useDocTitle } from '@/components/Guards'
 import { useAuth } from '@/context/AuthContext'
 import { useI18n } from '@/context/I18nContext'
 import { useToast } from '@/context/ToastContext'
+import { useDemoMode } from '@/components/DemoBadge'
 
 function Shell({ car, title, subtitle, children, footer }) {
   const { t } = useI18n()
@@ -73,6 +74,7 @@ const PasswordInput = ({ label, error, value, onChange, autoComplete }) => {
 const homeOf = (u) => ({ admin: '/admin', owner: '/owner' })[u.role] || '/'
 
 export function Login() {
+  const demo = useDemoMode()
   const { t } = useI18n()
   const { user, login } = useAuth()
   const toast = useToast()
@@ -115,8 +117,8 @@ export function Login() {
         <PasswordInput label={t('Mật khẩu', 'Password')} autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} error={err.password} />
         <Button type="submit" size="lg" className="w-full">{t('Đăng nhập', 'Log in')}</Button>
       </form>
-      {import.meta.env.DEV && <div className="mt-6 rounded-2xl bg-surface2 p-4 text-xs text-muted">
-        <p className="mb-2 font-bold text-fg">{t('Tài khoản dùng thử (khi database có dữ liệu mẫu)', 'Demo accounts (needs seeded database)')}</p>
+      {(import.meta.env.DEV || demo) && <div className="mt-6 rounded-2xl bg-surface2 p-4 text-xs text-muted">
+        <p className="mb-2 font-bold text-fg">{t('Tài khoản dùng thử', 'Demo accounts')}</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => fill('user@demo.com', 'user123')} className="cursor-pointer rounded-full bg-surface px-3 py-1.5 font-semibold hover:text-primary">{t('Người thuê', 'Renter')}: user@demo.com</button>
           <button type="button" onClick={() => fill('owner@demo.com', 'owner123')} className="cursor-pointer rounded-full bg-surface px-3 py-1.5 font-semibold hover:text-primary">{t('Chủ xe', 'Owner')}: owner@demo.com</button>
