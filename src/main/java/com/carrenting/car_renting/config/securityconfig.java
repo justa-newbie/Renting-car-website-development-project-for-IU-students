@@ -52,6 +52,9 @@ public class securityconfig {
                         .requestMatchers("/api/discounts/all", "/api/coupons/all").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/discounts/*", "/api/coupons/*").permitAll()
 
+                        // Chủ xe: quản lý xe và đơn của chính mình
+                        .requestMatchers("/api/owner/**").hasRole("OWNER")
+
                         // Authenticated current user profile
                         .requestMatchers("/api/users/me", "/api/users/me/**").authenticated()
 

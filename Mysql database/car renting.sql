@@ -67,6 +67,7 @@ CREATE TABLE `discounts` (
   `usage_limit` int DEFAULT NULL,
   `used_count` int NOT NULL,
   `valid_from` datetime DEFAULT NULL,
+  `valid_to` datetime DEFAULT NULL,
   `discount_value` decimal(12,2) NOT NULL,
   PRIMARY KEY (`discount_id`),
   UNIQUE KEY `UKbc29q3wh0lqhy0k84bx3afk08` (`code`)
@@ -116,6 +117,7 @@ CREATE TABLE `bookings` (
   `created_at` datetime(6) DEFAULT NULL,
   `discount_amount` decimal(12,2) NOT NULL,
   `end_date` date NOT NULL,
+  `end_datetime` datetime DEFAULT NULL,
   `extras` varchar(255) DEFAULT NULL,
   `final_price` decimal(12,2) NOT NULL,
   `note` varchar(500) DEFAULT NULL,
@@ -123,7 +125,9 @@ CREATE TABLE `bookings` (
   `payment_status` varchar(30) NOT NULL,
   `pickup_location` varchar(150) DEFAULT NULL,
   `start_date` date NOT NULL,
+  `start_datetime` datetime DEFAULT NULL,
   `status` varchar(30) NOT NULL,
+  `base_price` decimal(12,2) DEFAULT NULL,
   `total_price` decimal(12,2) NOT NULL,
   `updated_at` datetime(6) DEFAULT NULL,
   `with_driver` bit(1) NOT NULL,
@@ -267,6 +271,9 @@ INSERT INTO cars (car_id, brand, model, year, seats, type, color, fuel, transmis
 (22, 'Thaco', 'TB120S', 2023, 45, 'bus', 'blue', 'diesel', 'manual', 6000000, 'TP. Hồ Chí Minh', '51A-442.11', 1, 0, 0, 200, '/cars/c22.jpg', 'ACTIVE', 1, NOW()),
 (23, 'Samco', 'Primas', 2023, 45, 'bus', 'red', 'diesel', 'manual', 6500000, 'Đà Nẵng', '43A-315.52', 1, 0, 0, 200, '/cars/c23.jpg', 'ACTIVE', 0, NOW()),
 (24, 'Hyundai', 'Universe Noble', 2024, 45, 'bus', 'silver', 'diesel', 'auto', 7000000, 'TP. Hồ Chí Minh', '59A-473.73', 1, 0, 0, 200, '/cars/c24.jpg', 'ACTIVE', 1, NOW());
+
+-- Xe của chủ xe demo (owner@demo.com, user_id = 1); xe 5 và 22 có đơn đang chờ xác nhận
+UPDATE cars SET owner_id = 1 WHERE car_id IN (5, 12, 22);
 
 INSERT INTO discounts (discount_id, code, type, discount_value, max_discount, min_total, expires_at, usage_limit, used_count, active, description, created_at) VALUES
 (1, 'SINHVIEN15', 'PERCENT', 15, 300000, 800000, CURDATE() + INTERVAL 120 DAY, 500, 86, 1, 'Giảm 15% cho sinh viên IU, tối đa 300k', NOW()),

@@ -1,5 +1,6 @@
 package com.carrenting.car_renting.controller;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -15,10 +16,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.carrenting.car_renting.dao.ownerdao;
 import com.carrenting.car_renting.dao.renterdao;
 import com.carrenting.car_renting.dao.userdao;
 import com.carrenting.car_renting.filter.authfilter;
 import com.carrenting.car_renting.model.admin;
+import com.carrenting.car_renting.model.owner;
 import com.carrenting.car_renting.model.renter;
 import com.carrenting.car_renting.model.user;
 import com.carrenting.car_renting.util.cookieutil;
@@ -42,6 +45,7 @@ public class authcontroller {
 
     private final userdao userDao;
     private final renterdao renterDao;
+    private final ownerdao ownerDao;
     private final passwordutil passwordUtil;
     private final logintracker loginTracker;
     private final cookieutil cookieUtil;
@@ -49,11 +53,13 @@ public class authcontroller {
     public authcontroller(
             userdao userDao,
             renterdao renterDao,
+            ownerdao ownerDao,
             passwordutil passwordUtil,
             logintracker loginTracker,
             cookieutil cookieUtil) {
         this.userDao = userDao;
         this.renterDao = renterDao;
+        this.ownerDao = ownerDao;
         this.passwordUtil = passwordUtil;
         this.loginTracker = loginTracker;
         this.cookieUtil = cookieUtil;
@@ -62,6 +68,7 @@ public class authcontroller {
     public record registerrequest(
             @NotBlank(message = "Full name is required.")
             @Size(max = 100, message = "Full name must be at most 100 characters.")
+            @JsonAlias("name")
             String fullName,
 
             @NotBlank(message = "Email is required.")
@@ -71,11 +78,15 @@ public class authcontroller {
 
             @NotBlank(message = "Phone number is required.")
             @Pattern(regexp = "^[+0-9 .()-]{8,25}$", message = "Phone number is not valid.")
+            @JsonAlias("phone")
             String phoneNumber,
 
             @NotBlank(message = "Password is required.")
             @Size(min = 6, max = 128, message = "Password must be between 6 and 128 characters.")
-            String password) {
+            String password,
+
+            // "owner" = chủ xe, còn lại là người thuê
+            String role) {
     }
 
     @PostMapping("/login")
@@ -121,7 +132,7 @@ public class authcontroller {
         foundUser.setLastLogin(LocalDateTime.now());
         userDao.save(foundUser);
 
-        String resolvedRole = (foundUser instanceof admin) ? "ADMIN" : "USER";
+        String resolvedRole = roleOf(foundUser);
 
         boolean hadSession = request.getSession(false) != null;
         HttpSession session = request.getSession(true);
@@ -172,13 +183,15 @@ public class authcontroller {
             ));
         }
 
-        renter newRenter = new renter();
-        newRenter.setFullName(body.fullName().trim());
-        newRenter.setEmail(normalizedEmail);
-        newRenter.setPhoneNumber(normalizedPhone);
-        newRenter.setPasswordHash(passwordUtil.hashPassword(body.password()));
-        newRenter.setActive(true);
-        renter saved = renterDao.save(newRenter);
+        boolean wantsOwner = "owner".equalsIgnoreCase(body.role());
+        user newUser = wantsOwner ? new owner() : new renter();
+        newUser.setFullName(body.fullName().trim());
+        newUser.setEmail(normalizedEmail);
+        newUser.setPhoneNumber(normalizedPhone);
+        newUser.setPasswordHash(passwordUtil.hashPassword(body.password()));
+        newUser.setActive(true);
+        user saved = wantsOwner ? ownerDao.save((owner) newUser) : renterDao.save((renter) newUser);
+        String savedRole = roleOf(saved);
 
         boolean hadSession = request.getSession(false) != null;
         HttpSession session = request.getSession(true);
@@ -187,15 +200,15 @@ public class authcontroller {
         }
         session.setAttribute(authfilter.SESSION_USER_ID, saved.getUserId());
         session.setAttribute(authfilter.SESSION_USER_EMAIL, saved.getEmail());
-        session.setAttribute(authfilter.SESSION_USER_ROLE, "USER");
-        cookieUtil.addCookie(response, AUTH_ROLE_COOKIE, "USER", 3600, true);
+        session.setAttribute(authfilter.SESSION_USER_ROLE, savedRole);
+        cookieUtil.addCookie(response, AUTH_ROLE_COOKIE, savedRole, 3600, true);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "message", "Registration successful",
                 "userId", saved.getUserId(),
                 "fullName", saved.getFullName(),
                 "email", saved.getEmail(),
-                "role", "USER",
+                "role", savedRole,
                 "user", toUserDto(saved)
         ));
     }
@@ -243,13 +256,20 @@ public class authcontroller {
         ));
     }
 
+    /** Vai trò lưu trong session: ADMIN, OWNER hoặc USER (người thuê). */
+    public static String roleOf(user u) {
+        if (u instanceof admin) return "ADMIN";
+        if (u instanceof owner) return "OWNER";
+        return "USER";
+    }
+
     public static Map<String, Object> toUserDto(user u) {
         Map<String, Object> dto = new LinkedHashMap<>();
         dto.put("id", u.getUserId());
         dto.put("name", u.getFullName());
         dto.put("email", u.getEmail());
         dto.put("phone", u.getPhoneNumber());
-        dto.put("role", (u instanceof admin) ? "admin" : "user");
+        dto.put("role", roleOf(u).toLowerCase());
         dto.put("blocked", !u.isActive());
         String license = "";
         if (u instanceof renter r && r.getDriverLicense() != null) {

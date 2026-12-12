@@ -21,6 +21,14 @@ public class car {
             "email", "phoneNumber", "role", "active", "emailVerified", "lastLogin", "createdAt", "updatedAt"})
     private owner owner;
 
+    // Admin gửi kèm ownerId khi tạo xe cho chủ xe (không lưu thành cột riêng)
+    @Transient
+    @com.fasterxml.jackson.annotation.JsonProperty(value = "ownerId", access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+    private Integer ownerIdInput;
+
+    public Integer getOwnerIdInput() { return ownerIdInput; }
+    public void setOwnerIdInput(Integer ownerIdInput) { this.ownerIdInput = ownerIdInput; }
+
     @Column(nullable = false, length = 60)
     private String brand;
 

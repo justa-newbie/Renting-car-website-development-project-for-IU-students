@@ -40,7 +40,7 @@ public class discountcontroller {
     @GetMapping("/active")
     public List<discount> getCurrentlyValidDiscounts() {
         LocalDateTime now = LocalDateTime.now();
-        return discountDao.findByIsActiveTrueAndValidFromLessThanEqualAndValidToGreaterThanEqual(now, now);
+        return discountDao.findByActiveTrueAndValidFromLessThanEqualAndValidToGreaterThanEqual(now, now);
     }
 
     @GetMapping("/all")

@@ -27,7 +27,7 @@ import java.util.Set;
 public class carcontroller {
 
     private static final Set<String> ACTIVE_BOOKING_STATUSES = Set.of("PENDING", "CONFIRMED", "ONGOING");
-    private static final Set<String> VALID_STATUSES = Set.of("AVAILABLE", "RENTED", "MAINTENANCE", "INACTIVE");
+    private static final Set<String> VALID_STATUSES = Set.of("ACTIVE", "PENDING", "MAINTENANCE", "AVAILABLE", "RENTED", "INACTIVE");
 
     private static final long DEFAULT_BUSY_WINDOW_DAYS = 180;
     private static final long MAX_BUSY_WINDOW_DAYS = 366;
@@ -140,6 +140,9 @@ public class carcontroller {
     public ResponseEntity<car> createCar(@RequestBody car car) {
         if (car.getStatus() != null) {
             car.setStatus(car.getStatus().trim().toUpperCase());
+        }
+        if (car.getOwnerIdInput() != null) {
+            ownerDao.findById(car.getOwnerIdInput()).ifPresent(car::setOwner);
         }
         car created = carService.createCar(car);
         auditLogger.logCurrentAdmin("CREATE_CAR", "CAR", String.valueOf(created.getCarId()),

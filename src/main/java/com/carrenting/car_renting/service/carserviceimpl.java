@@ -87,6 +87,7 @@ public class carserviceimpl implements carservice {
         existing.setDriverFee(updated.getDriverFee());
         existing.setDeposit(updated.getDeposit());
         existing.setKmLimit(updated.getKmLimit());
+        existing.setPricePerKm(updated.getPricePerKm());
         existing.setImage(updated.getImage());
         existing.setStatus(updated.getStatus());
         existing.setNew(updated.isNew());

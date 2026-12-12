@@ -27,11 +27,11 @@ public interface discountdao extends JpaRepository<discount, Integer> {
 
     Page<discount> findByActiveTrue(Pageable pageable);
 
-    List<discount> findByIsActive(boolean isActive);
+    List<discount> findByActive(boolean active);
 
-    List<discount> findByIsActiveTrueAndValidFromLessThanEqualAndValidToGreaterThanEqual(
+    List<discount> findByActiveTrueAndValidFromLessThanEqualAndValidToGreaterThanEqual(
             LocalDateTime now, LocalDateTime sameNow);
 
-    Page<discount> findByIsActiveTrueAndValidFromLessThanEqualAndValidToGreaterThanEqual(
+    Page<discount> findByActiveTrueAndValidFromLessThanEqualAndValidToGreaterThanEqual(
             LocalDateTime now, LocalDateTime sameNow, Pageable pageable);
 }
