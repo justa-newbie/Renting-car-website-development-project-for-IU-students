@@ -60,4 +60,4 @@ Nếu không kết nối được backend (ví dụ bản trên Netlify), web t�
 - Ảnh xe nằm ở `public/cars/` (c1.jpg đến c24.jpg), lấy từ Wikimedia Commons (CC BY-SA 4.0 / CC0), nguồn tác giả ở `src/data/imageCredits.json` và trang `/credits`. Ảnh chỉ mang tính minh họa. Muốn đổi ảnh, thay file cùng tên hoặc sửa cột `image` của bảng `cars` trong database. Xe không có ảnh sẽ hiện hình vẽ SVG (`CarImage.jsx`).
 - Nếu dùng lại ảnh khi nộp bài, giữ trang Nguồn ảnh để đúng yêu cầu ghi tác giả của giấy phép CC BY-SA.
 - Song ngữ: dùng `t('Tiếng Việt', 'English')` và `l({ vi, en })` từ `useI18n()`.
-- Nút "Đặt lại dữ liệu mẫu" ở trang tổng quan admin khôi phục các phần lưu trong trình duyệt (tài xế, đánh giá, yêu thích, so sánh). Ở chế độ demo, nút "Đặt lại" trên dải thông báo đầu trang khôi phục toàn bộ dữ liệu demo.
+- Nút "Đặt lại dữ liệu mẫu" ở trang tổng quan admin khôi phục các phần lưu trong trình duyệt (tài xế, đánh giá, yêu thích, so sánh). Ở chế độ demo, xóa dữ liệu trang web trong trình duyệt để khôi phục toàn bộ dữ liệu demo.
