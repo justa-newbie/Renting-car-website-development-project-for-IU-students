@@ -208,7 +208,7 @@ export function Credits() {
             <thead><tr className="border-b border-line bg-surface2/60 text-xs uppercase tracking-wider text-muted"><th className="px-4 py-3">{t('Xe', 'Car')}</th><th className="px-4 py-3">{t('Tác giả', 'Author')}</th><th className="px-4 py-3">{t('Giấy phép', 'Licence')}</th><th className="px-4 py-3">{t('Nguồn', 'Source')}</th></tr></thead>
             <tbody className="divide-y divide-line">
               {rows.map(([id, c]) => {
-                const car = cars.find((x) => x.id === id)
+                const car = cars.find((x) => 'c' + x.id === id) // khóa trong file là tên ảnh: c1.jpg -> c1
                 const hero = id.startsWith('hero_')
                 return (
                   <tr key={id}>

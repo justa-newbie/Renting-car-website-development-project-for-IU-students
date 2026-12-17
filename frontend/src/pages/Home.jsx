@@ -23,7 +23,7 @@ export default function Home() {
   const [faq, setFaq] = useState(0)
   useDocTitle('')
 
-  const featuredIds = ['c4', 'c12', 'c10', 'c9', 'c16', 'c20']
+  const featuredIds = ['4', '12', '10', '9', '16', '20']
   const featured = featuredIds.map((id) => cars.find((c) => c.id === id)).filter(Boolean)
   const activeCoupons = coupons.filter((c) => c.active && c.expiresAt >= new Date().toISOString().slice(0, 10)).slice(0, 4)
 

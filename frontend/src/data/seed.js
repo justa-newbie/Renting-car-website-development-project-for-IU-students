@@ -72,7 +72,7 @@ export function buildSeed() {
     const prefix = pick(PLATE_PREFIX[city])
     const plate = `${prefix}-${String(Math.floor(100 + rand() * 899))}.${String(Math.floor(10 + rand() * 89))}`
     return {
-      id: 'c' + (i + 1),
+      id: String(i + 1),
       brand, model, year, seats, type, color, fuel, transmission, pricePerDay, city, features, plate,
       driverOnly: seats >= 16,
       driverFee: seats <= 7 ? 400000 : 0,
@@ -87,7 +87,7 @@ export function buildSeed() {
   })
 
   // Xe của chủ xe demo; các xe còn lại là xe của công ty (ownerId trống)
-  cars.forEach((c) => { if (['c1', 'c2', 'c9', 'c10', 'c11'].includes(c.id)) c.ownerId = 'o1' })
+  cars.forEach((c) => { if (['1', '2', '9', '10', '11'].includes(c.id)) c.ownerId = 'o1' })
 
   const users = [
     { id: 'o1', name: 'Trần Chủ Xe', email: 'owner@demo.com', phone: '0987654321', password: 'owner123', role: 'owner', blocked: false, license: '', createdAt: addDays(today, -220) },
@@ -183,7 +183,7 @@ export function buildSeed() {
 
   // Một xe chủ xe vừa đăng, đang chờ admin duyệt
   const base = cars[4]
-  cars.push({ ...base, id: 'c' + (cars.length + 1), ownerId: 'o1', plate: '51K-246.80', color: 'white', status: 'pending', isNew: true, createdAt: today })
+  cars.push({ ...base, id: String(cars.length + 1), ownerId: 'o1', plate: '51K-246.80', color: 'white', status: 'pending', isNew: true, createdAt: today })
 
-  return { cars, users, drivers, coupons, bookings, reviews, favorites: ['c4', 'c10'], compare: [] }
+  return { cars, users, drivers, coupons, bookings, reviews, favorites: ['4', '10'], compare: [] }
 }
