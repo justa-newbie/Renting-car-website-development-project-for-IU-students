@@ -8,9 +8,9 @@ import { cx, money } from '@/lib/format'
 
 // Ảnh xe đã tách nền (public/hero/*.webp). carId liên kết tới xe trong dữ liệu để lấy giá và đường dẫn.
 const SLIDES = [
-  { carId: 'c12', img: '/hero/vf8.webp?v=2', w: 82, tagVi: 'Xe điện thế hệ mới', tagEn: 'Next-gen electric' },
-  { carId: 'c11', img: '/hero/fortuner.webp?v=2', w: 64, tagVi: 'SUV địa hình bền bỉ', tagEn: 'Rugged family SUV' },
-  { carId: 'c13', img: '/hero/carnival.webp?v=2', w: 70, tagVi: 'MPV cho cả gia đình', tagEn: 'MPV for the whole family' },
+  { carId: '12', img: '/hero/vf8.webp?v=2', w: 82, tagVi: 'Xe điện thế hệ mới', tagEn: 'Next-gen electric' },
+  { carId: '11', img: '/hero/fortuner.webp?v=2', w: 64, tagVi: 'SUV địa hình bền bỉ', tagEn: 'Rugged family SUV' },
+  { carId: '13', img: '/hero/carnival.webp?v=2', w: 70, tagVi: 'MPV cho cả gia đình', tagEn: 'MPV for the whole family' },
 ]
 
 /** Sân khấu showroom: xe tách nền, ánh sáng, chữ nền, phản chiếu, nghiêng theo chuột, tự chuyển cảnh */

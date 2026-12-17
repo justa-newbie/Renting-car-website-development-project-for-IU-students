@@ -8,7 +8,7 @@ import { useAuth } from './AuthContext'
  * StoreContext kết nối Backend REST API (/api/cars, /api/bookings, /api/discounts, /api/renters)
  * và giữ fallback localStorage cho các tính năng chưa có bảng DB (drivers, reviews, favorites, compare).
  */
-const LOCAL_KEY = 'rc_local_v1'
+const LOCAL_KEY = 'rc_local_v2'
 const Ctx = createContext(null)
 export const useStore = () => useContext(Ctx)
 
